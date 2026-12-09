@@ -1,0 +1,6 @@
+{
+  "name": "tanuki-climb",
+  "private": true,
+  "description": "Plataformas vertical en Phaser para Poki",
+  "devDependencies": { "phaser": "3.80.1" }
+}
