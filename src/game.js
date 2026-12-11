@@ -1571,8 +1571,8 @@ class Game extends Phaser.Scene {
     this.tweens.add({ targets: this.coinIcon, scale: 0.95, duration: 160, ease: 'Back.out' });
   }
 
-  camTarget(y, rising) {
-    const a = this.areas[this.areaIdx], h = a.y1 - a.y0, VH = VIEW.h, b = this.roomBand();
+  camTarget(y, rising, ai = this.areaIdx) {
+    const a = this.areas[ai], h = a.y1 - a.y0, VH = VIEW.h, b = this.roomBand();
     if (h <= b.bot - b.top) return a.y0 + h / 2 - (b.top + b.bot) / 2;
     if (h <= VH - 40 && !b.over) return a.y0 + h / 2 - VH / 2;
     return Phaser.Math.Clamp(y - VH * (rising ? 0.64 : 0.58), a.y0 - 150 * VH / 960, a.y1 + 240 * VH / 960 - VH);
@@ -1743,7 +1743,11 @@ class Game extends Phaser.Scene {
       st.dome.setPosition(x, y - 22).setRotation(ufo.rotation);
       R.riders.forEach((p, i) => this.seatRider(p, i, n, x, seatY(y), 1, time));
       if (time - R.lastTrail > 30) { R.lastTrail = time; this.fx[Math.floor(time / 30) % 4].explode(2, x, y + 26); }
-      cam.scrollY += (Phaser.Math.Clamp(y - VIEW.h * 0.5, -2000, this.LH) - cam.scrollY) * 0.18;
+      // la cámara sigue a la tostadora y al final se va acomodando sola donde quedará en la sala nueva (sin salto al llegar)
+      const follow = Phaser.Math.Clamp(y - VIEW.h * 0.5, -2000, this.LH);
+      const fin = st.target ? this.camTarget(st.target.y, false, st.target.area) : follow;
+      const k = Phaser.Math.Clamp((t - 0.55) / 0.4, 0, 1), ks = k * k * (3 - 2 * k);
+      cam.scrollY += (Phaser.Math.Linear(follow, fin, ks) - cam.scrollY) * Phaser.Math.Linear(0.18, 1, ks);
       if (t < 1) return;
       if (!st.target) { this.riding = null; ufo.setVisible(false); st.dome.setVisible(false); this.win(); return; }
       this.areaIdx = st.target.area; cam.scrollY = this.camTarget(st.target.y, false);
