@@ -8,13 +8,19 @@ for name, m in M.items():
     W0, H0 = [int(x) for x in {"movil":(390,844),"movil_corto":(360,640),"tablet_v":(768,1024),"tablet_h":(1024,768),"movil_h":(844,390),"poki_desktop":(960,540),"desktop_720":(1280,720),"desktop_768":(1366,768),"desktop_1080":(1920,1080),"ultrawide":(2560,1080),"desktop_4_3":(1280,960)}[name]]
     land = W0 > H0
     it = {i["name"]: i for i in m["items"]}
-    hud = [i for i in m["items"] if i["name"] not in ("player", "hint")]
+    hud = [i for i in m["items"] if i["name"] not in ("player", "hint", "room")]
+    room = it_room = next((i for i in m["items"] if i["name"] == "room"), None)
+    if room:  # solo se mide la sala cuando cabe entera (en las altas la cámara recorre y es normal que el HUD pase por encima)
+        for i in m["items"]:
+            if i["name"] in ("player", "room", "hint", "sliderTrack", "sliderKnob"): continue
+            if i["x"] < room["x"] + room["w"] and room["x"] < i["x"] + i["w"] and i["y"] < room["y"] + room["h"] and room["y"] < i["y"] + i["h"]: fails.append(f"{name}: {i['name']} encima de la sala")
     for i in m["items"]:
+        if i["name"] == "room": continue
         if i["x"] < -1 or i["y"] < -1 or i["x"] + i["w"] > W0 + 1 or i["y"] + i["h"] > H0 + 1: fails.append(f"{name}: {i['name']} se sale de la pantalla")
     for a in range(len(hud)):
         for c in range(a + 1, len(hud)):
             A, B = hud[a], hud[c]
-            if {A['name'], B['name']} in ({'sliderTrack','sliderKnob'}, {'coinIcon','coinText'}): continue
+            if {A['name'], B['name']} in ({'sliderTrack','sliderKnob'}, {'coinIcon','coinText'}, {'bar','barChest'}): continue
             if A["x"] < B["x"] + B["w"] - 2 and B["x"] < A["x"] + A["w"] - 2 and A["y"] < B["y"] + B["h"] - 2 and B["y"] < A["y"] + A["h"] - 2: fails.append(f"{name}: {A['name']} encima de {B['name']}")
     if m["touch"] and "sliderKnob" in it:
         k = it["sliderKnob"]

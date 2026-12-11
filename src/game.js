@@ -209,9 +209,9 @@ class Game extends Phaser.Scene {
     }
     // slider táctil abajo a la izquierda; en el teléfono horizontal es más grande para que se pueda agarrar
     // tamaño mínimo de 44 px reales para la perilla (64 px de diseño) también en teléfonos chicos
-    const px = this.scale.displayScale ? 1 / this.scale.displayScale.y : 1, ss = Math.max(land ? 1.4 : 1, 46 / (64 * px));
+    const px = this.scale.displayScale ? 1 / this.scale.displayScale.y : 1, ss = Math.max(1, 46 / (64 * px));
     this.slider.sc = ss; this.slider.range = 70 * ss;
-    this.slider.x = land ? 40 + 105 * ss : 150; this.slider.y = land ? VH - 30 - 35 * ss : 820;
+    this.slider.x = land ? 20 + 105 * ss : 150; this.slider.y = land ? VH - 30 - 35 * ss : 820;
     this.sliderTrack.setPosition(this.slider.x, this.slider.y).setScale(ss); this.sliderKnob.setPosition(this.slider.x + this.slider.dx, this.slider.y).setScale(ss);
   }
   placeCoinIcon() { if (VIEW.land) this.coinIcon.setPosition(this.coinText.x - this.coinText.width - 30, 46); }
@@ -910,8 +910,17 @@ class Game extends Phaser.Scene {
   }
   showButtons(v) { [this.sliderTrack, this.sliderKnob].forEach(b => b.setVisible(v)); }
   // barra del mundo: un punto por sala y el cofre al final
+  barY() { return VIEW.land ? 46 : 112; }
   zoneRooms(z) { return this.rooms.filter(a => this.zoneOf(a) === z); }
-  worldBarX(i) { const n = this.barN || 1, sp = n > 12 ? 24 : 28, x0 = VIEW.w / 2 - (n * sp) / 2; return x0 + i * sp; }
+  // en horizontal la barra se centra en el hueco entre los corazones y las monedas, y se achica si no cabe
+  worldBarX(i) {
+    const n = this.barN || 1; let sp = n > 12 ? 24 : 28, cx = VIEW.w / 2;
+    if (VIEW.land) {
+      const L = 34 + (C.HEARTS - 1) * 36 + 30, R = this.coinIcon.x - 30;
+      cx = (L + R) / 2; sp = Math.min(sp, (R - L) / (n + 1.6));
+    }
+    return cx - ((n + 0.8) * sp) / 2 + i * sp;
+  }
   drawProgress() {
     const g = this.prog; g.clear();
     // en una sala de reto se muestra la zona de la sala de donde vino
@@ -920,7 +929,7 @@ class Game extends Phaser.Scene {
     if (n < 2) { this.barChest.setVisible(false); return; }
     this.barChest.setVisible(true);
     const ri = this.riding ? zr.indexOf(this.riding.area) : -1;
-    const cur = Math.max(0, zr.indexOf(ai)), done = this.worldDone ? n : ri >= 0 ? ri + 1 : cur, y = 112, t = this.time.now;
+    const cur = Math.max(0, zr.indexOf(ai)), done = this.worldDone ? n : ri >= 0 ? ri + 1 : cur, y = this.barY(), t = this.time.now;
     g.lineStyle(6, INK, 0.3); g.lineBetween(this.worldBarX(0), y, this.worldBarX(n), y);
     g.lineStyle(6, 0xffcc3d, 1); if (done > 0) g.lineBetween(this.worldBarX(0), y, this.worldBarX(Math.min(done, n)), y);
     for (let i = 0; i < n; i++) {
@@ -1056,7 +1065,7 @@ class Game extends Phaser.Scene {
     const a = this.areas[this.areaIdx], cam = this.cameras.main;
     const top = a.y0 - cam.scrollY, bot = a.y1 - cam.scrollY;
     const lowEnd = this.isTouch && !VIEW.land ? this.slider.y - 50 : VIEW.h - 10;
-    const gaps = [[136, top - 8], [bot + 8, lowEnd]].map(([g0, g1]) => ({ g0, g1, h: g1 - g0 })).sort((x, y) => y.h - x.h);
+    const gaps = [[VIEW.land ? 80 : 136, top - 8], [bot + 8, lowEnd]].map(([g0, g1]) => ({ g0, g1, h: g1 - g0 })).sort((x, y) => y.h - x.h);
     const g = gaps[0], sc = Phaser.Math.Clamp((g.h - 8) / h.ph, 0.55, 1);
     h.box.setPosition(VIEW.w / 2, (g.g0 + g.g1) / 2).setScale(sc);
   }
@@ -1563,10 +1572,18 @@ class Game extends Phaser.Scene {
   }
 
   camTarget(y, rising) {
-    const a = this.areas[this.areaIdx], h = a.y1 - a.y0, VH = VIEW.h;
-    if (h <= VH - 40) return a.y0 + h / 2 - VH / 2;
+    const a = this.areas[this.areaIdx], h = a.y1 - a.y0, VH = VIEW.h, b = this.roomBand();
+    if (h <= b.bot - b.top) return a.y0 + h / 2 - (b.top + b.bot) / 2;
+    if (h <= VH - 40 && !b.over) return a.y0 + h / 2 - VH / 2;
     return Phaser.Math.Clamp(y - VH * (rising ? 0.64 : 0.58), a.y0 - 150 * VH / 960, a.y1 + 240 * VH / 960 - VH);
   }
+  // franja libre para la sala: debajo del HUD de arriba y, en táctil, encima del slider si el slider tapa el interior de la columna
+  roomBand() {
+    const sl = this.slider, sc = sl ? sl.sc : 1;
+    const over = !!(this.isTouch && sl && sl.x + 105 * sc > -this.cameras.main.scrollX + T);
+    return { top: VIEW.land ? 80 : 130, bot: over ? sl.y - 35 * sc - 12 : VIEW.h - 10, over };
+  }
+  roomFits() { const a = this.areas[this.areaIdx], b = this.roomBand(); return a.y1 - a.y0 <= b.bot - b.top; }
   updateCamera(dt) {
     const cam = this.cameras.main, alive = this.players.filter(p => !p.dead);
     if (!alive.length) return;

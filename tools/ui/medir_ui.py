@@ -15,6 +15,8 @@ MEASURE = """()=>{const s=G.scene.getScene('g');const cv=G.canvas.getBoundingCli
  out.push(box(s.coinIcon,'coinIcon'),box(s.coinText,'coinText'),box(s.restartBtn,'restart'),box(s.editBtn,'edit'),box(s.sliderTrack,'sliderTrack'),box(s.sliderKnob,'sliderKnob'),box(s.barChest,'barChest'));
  if(s.hint)out.push(box(s.hint.box,'hint'));
  const p=s.players[0];out.push(box(p.v,'player',true));
+ if(s.barN>1){const y=s.barY();out.push({name:'bar',x:Math.round(cv.left+(s.worldBarX(0)-10)*sx),y:Math.round(cv.top+(y-12)*sy),w:Math.round((s.worldBarX(s.barN)+28-s.worldBarX(0)+10)*sx),h:Math.round(24*sy)});}
+ const a=s.areas[s.areaIdx];if(s.roomFits())out.push({name:'room',x:Math.round(cv.left+(-cam.scrollX)*sx),y:Math.round(cv.top+(a.y0-cam.scrollY)*sy),w:Math.round(540*sx),h:Math.round((a.y1-a.y0)*sy)});
  return {canvas:{x:cv.left|0,y:cv.top|0,w:cv.width|0,h:cv.height|0},game:{w:G.scale.width,h:G.scale.height},touch:s.isTouch,items:out.filter(Boolean)}}"""
 async def main():
     res = {}
