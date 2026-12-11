@@ -770,12 +770,12 @@ class Game extends Phaser.Scene {
     const d = this.sys.game.device;
     this.isTouch = d.input.touch && !d.os.desktop;
     this.input.on('pointerdown', ptr => {
-      Sfx.init(); if (!this.won) Poki.start(); if (ptr.wasTouch && !this.isTouch) { this.isTouch = true; this.showButtons(true); }
+      Sfx.init(); if (!this.won && !this.riding) Poki.start(); if (ptr.wasTouch && !this.isTouch) { this.isTouch = true; this.showButtons(true); }
       // un dedo que empieza en la zona del slider lo controla hasta que se levante
       if (this.isTouch && this.slider.id === null && ptr.x < 310 && ptr.y > 730) this.slider.id = ptr.id;
     });
     this.input.on('pointerup', ptr => { if (ptr.id === this.slider.id) this.slider.id = null; });
-    this.input.keyboard.on('keydown', () => { Sfx.init(); if (!this.won) Poki.start(); });
+    this.input.keyboard.on('keydown', () => { Sfx.init(); if (!this.won && !this.riding) Poki.start(); });
     this.touch = { left: false, right: false, jump: false };
   }
   readTouch() {
@@ -1524,7 +1524,7 @@ class Game extends Phaser.Scene {
   }
   // el UFO te sube con su rayo, vuela a la siguiente sala y te baja con el rayo (el juego nunca se detiene)
   startRide(st) {
-    st.taken = true; this.riding = st; this.setHint(null);
+    st.taken = true; this.riding = st; this.setHint(null); Poki.stop();
     if (this.pointer) { const pt = this.pointer; this.pointer = null; this.tweens.add({ targets: pt, alpha: 0, duration: 120, onComplete: () => pt.destroy() }); }
     const riders = this.players.filter(p => !p.dead);
     riders.forEach(p => { p.s.body.enable = false; p.puff = false; p.target = null; if (p.bubble) { p.bubble.destroy(); p.bubble = null; } p.from = { x: p.v.x, y: p.v.y }; });
@@ -1581,7 +1581,7 @@ class Game extends Phaser.Scene {
     const k = Phaser.Math.Easing.Quadratic.Out(Phaser.Math.Clamp((time - R.p0) / R.DROP, 0, 1));
     R.riders.forEach((p, i) => this.seatRider(p, i, n, Phaser.Math.Linear(ufo.x, st.target.x + i * 30, k), Phaser.Math.Linear(seatY(ufo.y), st.target.y + 28, k), 1 - k, time));
     if (k < 1) return;
-    this.riding = null;
+    this.riding = null; Poki.start();
     this.fx.forEach(f => f.explode(6, st.target.x, st.target.y + 20)); this.cameras.main.shake(120, 0.005); Sfx.land();
     R.riders.forEach((p, i) => {
       p.v.setDepth(10).setScale(1); p.hat.setDepth(10.5).setScale(1);

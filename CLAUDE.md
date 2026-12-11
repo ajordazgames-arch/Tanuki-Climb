@@ -49,7 +49,7 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 - `index.html` + `phaser.min.js` local + `level.js` (`window.TANUKI_LEVEL`, el nivel horneado) + `game.js`. Solo el SDK de Poki se carga de su CDN.
 - Si existe `window.TANUKI_LEVEL` el juego entra en modo Poki (`POKI_BUILD`): sin botón de editor, sin teclas de prueba 1–9/C, sin nube, el botón de reiniciar queda centrado.
 - **Sin anuncios** (ni commercialBreak ni rewardedBreak), por decisión de Anibal.
-- Eventos: `init` → `gameLoadingFinished` → `gameplayStart` en la **primera tecla o toque** (regla de Anibal: nunca al cargar) → `gameplayStop` al completar el mundo.
+- Eventos: `init` → `gameLoadingFinished` → `gameplayStart` en la **primera tecla o toque** (regla de Anibal: nunca al cargar) → `gameplayStop` al montarse en la tostadora y `gameplayStart` al aterrizar en la siguiente sala (durante el viaje las teclas no lo reactivan) → `gameplayStop` al completar el mundo.
 - Progreso: `measure('level', n, 'start')` al entrar a la sala n y `'complete'` al subir al UFO; `measure('world', 1, 'start'|'complete')` para ver cuántos terminan el juego. Todas las llamadas van en orden detrás de `init` (objeto `Poki` en game.js).
 
 ## Diseño (decisiones de Anibal — respetarlas)
