@@ -83,6 +83,10 @@ const Sfx = (() => {
 // ---- paleta "dentro del bambú": la sala es el hueco del tallo; la pared es el bambú, con nudos entre salas ----
 // ---- cocina: la pared son los gabinetes, el hueco es la pared de azulejos, entre salas va una encimera ----
 const PAL = { surface: 0x6cc4a8, node: 0x4a9c84, nodeHi: 0xfff6e0, hole: 0xe7f6ec, holeBot: 0xd3ecdc, grout: 0xbfe0cc, edge: 0x3e8a73, rim: 0xffffff, knob: 0xfff6e0, oneway: [0xc98a50, 0xeab47c] };
+// cada zona con su paleta (las tres que Anibal había visto para la cocina): zona 1 menta, zona 2 azul, zona 3 roja
+const PALS = [PAL,
+  Object.assign({}, PAL, { surface: 0x4f86c6, node: 0x3a68a0, nodeHi: 0xf4f7fb, hole: 0xe6f0fa, holeBot: 0xd2e1f1, grout: 0xc2d7ee, edge: 0x2f5a8c, knob: 0xf4f7fb }),
+  Object.assign({}, PAL, { surface: 0xe0574a, node: 0xb8443a, nodeHi: 0xfff4e4, hole: 0xfceedf, holeBot: 0xf5dfce, grout: 0xf3dccb, edge: 0x9e3a31, knob: 0xfff4e4 })];
 const lerpColor = (a, b, k) => { const ar = a >> 16, ag = a >> 8 & 255, ab = a & 255, br = b >> 16, bgc = b >> 8 & 255, bb = b & 255; return (Math.round(ar + (br - ar) * k) << 16) | (Math.round(ag + (bgc - ag) * k) << 8) | Math.round(ab + (bb - ab) * k); };
 const LEVEL_KEY = 'tanuki_level_v4'; // v4: 3 zonas (v1–v3, el mundo de 9 salas, quedan guardados aparte por si hay que recuperarlos)
 function defaultLevel() { const a = assembleLevel(); return { grid: a.grid.slice(), areas: a.areas.map(x => Object.assign({}, x)), secRanges: a.secRanges.map(x => Object.assign({}, x)) }; }
@@ -160,7 +164,7 @@ class Game extends Phaser.Scene {
     this.makeFx();
     this.buildLevel();
     this.physics.world.setBounds(0, 0, W, this.LH);
-    this.cameras.main.setBackgroundColor(PAL.surface);
+    this.bgZone = null;
     if (!this.spawn && this.landings.length) { const l = this.landings.filter(l => l.area === 0).sort((a, b) => b.y - a.y)[0]; if (l) this.spawn = { x: l.x, y: l.y }; }
     if (!this.spawn) { const a = this.areas[0]; outer: for (let r = a.r1 - 2; r > a.r0; r--) for (let c = 1; c < 17; c++) if (this.ch(c, r) === '.' && this.ch(c, r - 1) === '.' && STAND.includes(this.ch(c, r + 1))) { this.spawn = { x: c * T + T / 2, y: (r + 1) * T - 29 }; break outer; } }
     this.areaIdx = Math.max(0, this.areas.findIndex(a => this.spawn.y >= a.y0 && this.spawn.y < a.y1));
@@ -213,6 +217,13 @@ class Game extends Phaser.Scene {
     this.slider.sc = ss; this.slider.range = 70 * ss;
     this.slider.x = land ? 20 + 105 * ss : 150; this.slider.y = land ? VH - 30 - 35 * ss : 820;
     this.sliderTrack.setPosition(this.slider.x, this.slider.y).setScale(ss); this.sliderKnob.setPosition(this.slider.x + this.slider.dx, this.slider.y).setScale(ss);
+  }
+  // fuera del nivel (y en el build de Poki, las franjas de la página) se ve el color de los gabinetes de la zona actual
+  applyZoneColor() {
+    const z = this.zoneOfRow ? this.zoneOfRow(Math.floor((this.cameras.main.scrollY + VIEW.h / 2) / T)) : 0;
+    if (z === this.bgZone) return; this.bgZone = z;
+    this.cameras.main.setBackgroundColor(PALS[z].surface);
+    if (POKI_BUILD) try { document.body.style.background = '#' + PALS[z].surface.toString(16).padStart(6, '0'); } catch (e) {}
   }
   placeCoinIcon() { if (VIEW.land) this.coinIcon.setPosition(this.coinText.x - this.coinText.width - 30, 46); }
   zoneOf(ai) { const a = this.areas[ai]; return a && a.zone != null ? a.zone : 0; }
@@ -704,24 +715,33 @@ class Game extends Phaser.Scene {
   }
   // el terreno se dibuja por partes (32 filas) solo cerca de la cámara: el nivel completo es muy alto para tenerlo entero en la GPU
   drawTerrain() {
-    const th = PAL, R = this.rows, air = (c, r) => r >= 0 && r < R && c >= 0 && c < 18 && this.grid[r][c] !== '#';
+    const R = this.rows, air = (c, r) => r >= 0 && r < R && c >= 0 && c < 18 && this.grid[r][c] !== '#';
     // la pared es la roca conectada a los bordes; lo demás son repisas sueltas
     const comp = this.grid.map(r => r.map(() => 0)), q = [[0, 0]]; comp[0][0] = 1;
     while (q.length) { const [r, c] = q.pop(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < R && cc >= 0 && cc < 18 && !comp[rr][cc] && this.grid[rr][cc] === '#') { comp[rr][cc] = 1; q.push([rr, cc]); } }); }
     const wall = (c, r) => r < 0 || r >= R || c < 0 || c >= 18 || comp[r][c] === 1;
     const loose = (c, r) => !air(c, r) && !wall(c, r);
+    // zona de cada área (las salas de reto toman la zona de la sala donde está su puerta) y zona de cada fila (tramos hasta la mitad del relleno)
+    const doorRows = []; this.grid.forEach((row, r) => row.forEach(ch => { if (ch === 'D') doorRows.push(r); })); doorRows.sort((a, b) => b - a);
+    const areaRow = r => this.areas.findIndex(a => r >= a.r0 && r < a.r1);
+    const zoneA = this.areas.map(a => a.zone != null ? a.zone : a.kind === 'challenge' && doorRows[a.idx] != null ? (this.areas[areaRow(doorRows[a.idx])] || {}).zone || 0 : 0);
+    const sorted = this.areas.map((a, i) => i).sort((a, b) => this.areas[a].r0 - this.areas[b].r0), rowZone = new Array(R).fill(0);
+    sorted.forEach((ai, k) => {
+      const a = this.areas[ai], top = k ? Math.ceil((this.areas[sorted[k - 1]].r1 + a.r0) / 2) : 0, bot = k + 1 < sorted.length ? Math.ceil((a.r1 + this.areas[sorted[k + 1]].r0) / 2) : R;
+      for (let r = top; r < bot; r++) rowZone[r] = zoneA[ai];
+    });
+    this.zoneOfRow = r => rowZone[Phaser.Math.Clamp(r, 0, R - 1)];
     this.terrain = { wall, loose, air, chunks: new Map(), CH: 32 };
-    const bg = this.add.graphics().setDepth(0);
-    // puertas de gabinete: un par de puertas en una textura que se repite (barato de dibujar); sigue a los lados en horizontal
-    if (!this.textures.exists('cabTile')) this.tex('cabTile', 180, 120, g => {
+    const bg = this.add.graphics().setDepth(1); // encimeras entre salas, encima de los gabinetes
+    // puertas de gabinete: una textura por paleta que se repite (barato de dibujar); sigue a los lados en horizontal
+    PALS.forEach((th, i) => { if (!this.textures.exists('cabTile' + i)) this.tex('cabTile' + i, 180, 120, g => {
       g.fillStyle(th.surface); g.fillRect(0, 0, 180, 120);
       g.lineStyle(3, th.node, 0.55); g.strokeRoundedRect(6, 6, 78, 108, 8); g.strokeRoundedRect(96, 6, 78, 108, 8);
       g.fillStyle(th.knob); g.fillCircle(74, 60, 4); g.fillCircle(106, 60, 4);
-    });
-    this.add.tileSprite(-1800, 0, W + 3600, this.LH, 'cabTile').setOrigin(0, 0).setDepth(0).setTilePosition(-1800, 0);
-    const sorted = this.areas.slice().sort((a, b) => a.y0 - b.y0);
-    for (let i = 0; i + 1 < sorted.length; i++) {
-      const y = (sorted[i].y1 + sorted[i + 1].y0) / 2;
+    }); });
+    for (let r = 0; r < R;) { let e = r; while (e + 1 < R && rowZone[e + 1] === rowZone[r]) e++; this.add.tileSprite(-1800, r * T, W + 3600, (e - r + 1) * T, 'cabTile' + rowZone[r]).setOrigin(0, 0).setDepth(0).setTilePosition(-1800, r * T); r = e + 1; }
+    for (let k = 0; k + 1 < sorted.length; k++) {
+      const a = this.areas[sorted[k]], b = this.areas[sorted[k + 1]], y = (a.r1 * T + b.r0 * T) / 2, th = PALS[zoneA[sorted[k + 1]]];
       bg.fillStyle(th.node); bg.fillRect(-1800, y - 4, W + 3600, 20);
       bg.fillStyle(th.nodeHi); bg.fillRoundedRect(-1806, y - 16, W + 3612, 14, 5);
     }
@@ -737,10 +757,10 @@ class Game extends Phaser.Scene {
     for (let i = i0; i <= i1; i++) if (!tr.chunks.has(i)) tr.chunks.set(i, this.drawChunk(i));
   }
   drawChunk(i) {
-    const th = PAL, tr = this.terrain, { wall, loose } = tr, R = this.rows, r0 = i * tr.CH, rN = Math.min(R, r0 + tr.CH);
+    const tr = this.terrain, { wall, loose } = tr, R = this.rows, r0 = i * tr.CH, rN = Math.min(R, r0 + tr.CH), pal = r => PALS[this.zoneOfRow(r)];
     const g = this.make.graphics({ x: 0, y: 0, add: false }), Y = r => (r - r0) * T;
     // borde claro siguiendo el contorno de la pared, un poco separado del hueco
-    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+    for (let r = r0; r < rN; r++) for (let c = 0, th = pal(r); c < 18; c++) {
       if (!wall(c, r)) continue;
       g.fillStyle(th.rim);
       if (!wall(c, r + 1) && wall(c, r - 1)) g.fillRect(c * T - 10, Y(r) + T - 11, T + 20, 5);
@@ -749,13 +769,13 @@ class Game extends Phaser.Scene {
       if (!wall(c - 1, r) && wall(c + 1, r)) g.fillRect(c * T + 6, Y(r) - 10, 5, T + 20);
     }
     // hueco con degradado y azulejos de 60 px
-    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+    for (let r = r0; r < rN; r++) for (let c = 0, th = pal(r); c < 18; c++) {
       if (wall(c, r)) continue;
       const a = this.areas.find(a => r >= a.r0 && r < a.r1), k = a ? (r - a.r0) / Math.max(1, a.r1 - a.r0) : 0;
       g.fillStyle(lerpColor(th.hole, th.holeBot, k)); g.fillRect(c * T, Y(r), T, T);
       g.fillStyle(th.grout); if (r % 2 === 0) g.fillRect(c * T, Y(r), T, 2); if (c % 2 === 0) g.fillRect(c * T, Y(r), 2, T);
     }
-    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+    for (let r = r0; r < rN; r++) for (let c = 0, th = pal(r); c < 18; c++) {
       if (wall(c, r)) continue;
       [[0.26, 0], [0.15, 5], [0.07, 10]].forEach(([al, o]) => {
         g.fillStyle(th.edge, al);
@@ -766,7 +786,7 @@ class Game extends Phaser.Scene {
       });
     }
     // repisas sueltas con tope de encimera y sombra debajo
-    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+    for (let r = r0; r < rN; r++) for (let c = 0, th = pal(r); c < 18; c++) {
       if (!loose(c, r)) continue;
       const up = loose(c, r - 1), dn = loose(c, r + 1), lf = loose(c - 1, r), rt = loose(c + 1, r);
       const Rr = 9, rad = { tl: !up && !lf ? Rr : 0, tr: !up && !rt ? Rr : 0, bl: !dn && !lf ? Rr : 0, br: !dn && !rt ? Rr : 0 };
@@ -1115,6 +1135,7 @@ class Game extends Phaser.Scene {
     if (time < this.hsUntil || this.transit) return;
     if (this.riding) { this.updateRide(time); this.drawProgress(); return; }
     if (this.rooms.indexOf(this.areaIdx) >= 0) this.lastRoom = this.areaIdx;
+    this.applyZoneColor();
     if (this.physics.world.isPaused) this.physics.world.resume();
     const dt = Math.min(delta, 50) / 1000, ms = dt * 1000;
 

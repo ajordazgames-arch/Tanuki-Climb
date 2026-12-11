@@ -79,7 +79,8 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 - **Cámara:** las salas que caben se centran en la franja libre (debajo del HUD y, en táctil, encima del slider si este tapa la columna: `roomBand`); antes, en el celular vertical, en las salas de ~22 filas la banana aparecía detrás del slider. `revisar_ui.py` revisa que nada del HUD toque una sala que cabe entera. El editor siempre en vertical. Antes, en desktop el juego era una franja de ~300 px.
 - **Terreno por partes:** se dibuja en bloques de 32 filas solo cerca de la cámara (`updateTerrain`/`drawChunk`); el nivel completo (≈1350 filas) no cabe entero en la GPU.
 - **Multijugador** solo en desktop, mismo teclado (P2 con WASD).
-- **Arte:** hecho con código, colores planos estilo Poki. **Paleta "menta"** (elegida entre menta, azul y roja): gabinetes menta con puertas y pomos (textura `cabTile` repetida con un TileSprite — no dibujarla con Graphics por todo el nivel, bajaba los FPS y el disparo dejaba de funcionar en las pruebas), sala de azulejos menta claro de 60 px, encimera crema entre salas, repisas sueltas con tope de encimera.
+- **Paletas por zona (11 dic, pedido de Anibal):** zona 1 menta, zona 2 azul, zona 3 roja (`PALS`; las salas de reto toman la de la zona de su puerta; el color cambia en la encimera entre la última sala de una zona y la primera de la siguiente). Valores de azul y roja sacados de su imagen de las tres paletas. Las encimeras entre salas van a profundidad 1, encima de los gabinetes (antes quedaban tapadas).
+- **Arte:** hecho con código, colores planos estilo Poki. **Paleta "menta"** (la base; azul y roja son variantes): gabinetes menta con puertas y pomos (textura `cabTile` repetida con un TileSprite — no dibujarla con Graphics por todo el nivel, bajaba los FPS y el disparo dejaba de funcionar en las pruebas), sala de azulejos menta claro de 60 px, encimera crema entre salas, repisas sueltas con tope de encimera.
 - **Personajes y objetos:** banana amarilla en media luna con patitas (jugador 2: banana verde); al inflarse se pone redonda y se le abre la cáscara arriba. **Sin gorro por defecto** para que se vea el tallo; el gorro de chef (`hat_chef`, `hat_chef2`) queda para la tienda. Ratón gris (caminante), rata gorda de frente metida en un bowl de cereal con cuchara (mini-jefe; el bowl explica que flote), plataformas que se rompen = galletas, atravesables = tablas de madera, cofre = frasco de galletas.
 - Arte provisional hecho con código (a definir con Anibal): ratón con globo, ratón saltarín (café), gelatina rosada, bandejas azules, rata en patineta (gorra roja al revés, tabla naranja), licuadora (vaso con jugo rosado y aspas), tenedores (siguen siendo los pinchos rojos), cajas.
 - Este juego **no** lleva el "detalle raro" de sus otros juegos. Música: pendiente.
@@ -116,6 +117,5 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 - Arte de monedas, pinchos, cajas, rejas e interruptor con el tema cocina.
 - Ratón con globo, licuadora, nombre nuevo. (Miniatura de Poki: solo la banana centrada y grande, sin enemigos — regla de Anibal.)
 - Música y sonidos.
-- Paleta propia por zona (hoy las 3 zonas usan la menta).
 - Medir el nuevo Player Fit Test por zona (eventos `world/1..3`).
 - Tienda de sombreros.
