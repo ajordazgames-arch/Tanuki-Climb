@@ -1163,7 +1163,7 @@ class Game extends Phaser.Scene {
   }
   spendBullet(bl, vx, vy) {
     bl.spent = true; bl.life = 1300;
-    bl.body.setAllowGravity(true); bl.body.setGravityY(-800); bl.setBounce(0.6); bl.setDrag(90, 0);
+    bl.body.setAllowGravity(true); bl.body.setGravityY(1200 - C.GRAV); bl.setBounce(0.6); bl.setDrag(90, 0);
     if (vx !== undefined) bl.setVelocity(vx, vy);
     bl.setScale(0.85);
   }
@@ -1199,7 +1199,7 @@ class Game extends Phaser.Scene {
   dropCoins(x, y, n, power = 1) {
     for (let k = 0; k < n; k++) {
       const c = this.coinBodies.create(x, y, 'coin').setDepth(4);
-      c.body.setSize(30, 30).setOffset(6, 6); c.body.setGravityY(-850);
+      c.body.setSize(30, 30).setOffset(6, 6); c.body.setGravityY(1150 - C.GRAV);
       c.setVelocity(Phaser.Math.Between(-260, 260) * power, -Phaser.Math.Between(320, 580) * power);
       Object.assign(c, { phys: true, alive: true, mag: null, tw: false, ph: rng() * 6.28, born: this.time.now });
       this.coins.push(c);
