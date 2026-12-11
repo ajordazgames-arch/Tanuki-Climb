@@ -200,10 +200,10 @@ class Game extends Phaser.Scene {
       g.lineStyle(3, 0x5a3b22, 1); g.lineBetween(23, 46, 22, 55); g.lineBetween(33, 48, 34, 55);
       g.fillStyle(0x5a3b22); g.fillEllipse(21, 56, 11, 7); g.fillEllipse(35, 56, 11, 7);
       const pts = bananaPts(9, 4, 53, 12.5, 15);
+      g.fillStyle(INK); g.fillPoints(bananaPts(9, 2.4, 54.6, 14.3, 15), true); // contorno como relleno (sin cortes en las uniones)
       g.fillStyle(shade); g.fillPoints(pts, true);
       g.fillStyle(peel); g.fillPoints(bananaPts(6, 6, 51, 9.5, 15), true);
       g.fillStyle(0xffffff, 0.45); g.fillPoints(bananaPts(0, 15, 43, 1.6, 13), true);
-      g.lineStyle(2, INK, 1); g.strokePoints(pts, true);
       g.fillStyle(tip); g.fillRoundedRect(40, 0, 7, 8, 2); g.fillCircle(39.5, 52, 2.6);
       g.fillStyle(0xffffff); g.fillCircle(21, 26, 4.8); g.fillCircle(32, 26, 4.8);
       g.fillStyle(INK); g.fillCircle(22.2, 26.6, 2.8); g.fillCircle(33.2, 26.6, 2.8);

@@ -16,7 +16,7 @@ open('build/poki/index.html', 'w').write('''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Tanuki Climb</title>
-<style>html,body{margin:0;padding:0;height:100%;background:#79c35a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}#game{width:100vw;height:100vh;height:100dvh}</style>
+<style>html,body{margin:0;padding:0;height:100%;background:#6cc4a8;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}#game{width:100vw;height:100vh;height:100dvh}</style>
 <script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
 </head>
 <body>

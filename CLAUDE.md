@@ -105,8 +105,7 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 
 - Decidir si el UFO sale en todas las salas o cada 3–4.
 - Arte de monedas, pinchos, cajas, rejas e interruptor con el tema cocina.
-- Ratón con globo, licuadora, nombre nuevo, miniatura nueva.
+- Ratón con globo, licuadora, nombre nuevo. (Miniatura de Poki: solo la banana centrada y grande, sin enemigos — regla de Anibal.)
 - Música y sonidos.
 - Mundo 2+: plataformas móviles, pinchos, cajas, puertas de reto, persecución final.
 - Tienda de sombreros.
-- Regenerar el zip de Poki con los controles de slider cuando lo pida (el último zip enviado todavía tenía botones).
