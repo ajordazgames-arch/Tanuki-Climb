@@ -324,11 +324,9 @@ class Game extends Phaser.Scene {
       g.fillStyle(fur); g.fillCircle(28 + sw * 0.3, 48, 3.2); g.lineStyle(1.5, INK, 1); g.strokeCircle(28 + sw * 0.3, 48, 3.2);
     });
     balloon('flyer', 2); balloon('flyer2', -2);
-    // cereal que llueve en el ataque de la rata furiosa
-    this.tex('crumb', 24, 24, g => { g.lineStyle(6, 0xffb43d, 1); g.strokeCircle(12, 12, 7); g.lineStyle(2, INK, 0.9); g.strokeCircle(12, 12, 10); g.strokeCircle(12, 12, 4); });
     // mini-jefe: rata gorda de frente, metida en un bowl de cereal con leche, cuchara en mano
-    const bossTex = (key, bowl, bowlD, angry) => this.tex(key, 120, 96, g => {
-      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2, milk = 0xfdfaf2;
+    this.tex('boss', 120, 96, g => {
+      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2, bowl = 0xff6b5e, bowlD = 0xd9483d, milk = 0xfdfaf2;
       const arc = (cx, cy, rx, ry, a0, a1, n) => { const v = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; v.push(new Phaser.Math.Vector2(cx + rx * Math.cos(a), cy + ry * Math.sin(a))); } return v; };
       // borde trasero del bowl
       g.fillStyle(bowlD); g.fillEllipse(60, 60, 112, 24);
@@ -341,7 +339,7 @@ class Game extends Phaser.Scene {
       g.fillStyle(0xffffff); g.fillCircle(49, 28, 8); g.fillCircle(71, 28, 8);
       g.fillStyle(INK); g.fillCircle(50, 30, 4.2); g.fillCircle(70, 30, 4.2);
       g.fillStyle(0xffffff); g.fillCircle(48.5, 28.5, 1.5); g.fillCircle(68.5, 28.5, 1.5);
-      g.lineStyle(3.5, INK, 1); if (angry) { g.lineBetween(38, 14, 56, 25); g.lineBetween(82, 14, 64, 25); } else { g.lineBetween(39, 17, 54, 22); g.lineBetween(81, 17, 66, 22); }
+      g.lineStyle(3.5, INK, 1); g.lineBetween(39, 17, 54, 22); g.lineBetween(81, 17, 66, 22);
       g.fillStyle(pink); g.fillEllipse(60, 38, 11, 8); g.lineStyle(2, INK, 1); g.strokeEllipse(60, 38, 11, 8);
       g.fillStyle(0xffffff); g.fillRect(55, 44, 5, 7); g.fillRect(60, 44, 5, 7); g.lineStyle(1.5, INK, 1); g.strokeRect(55, 44, 5, 7); g.strokeRect(60, 44, 5, 7);
       g.lineStyle(1.5, INK, 0.7); g.lineBetween(46, 40, 30, 37); g.lineBetween(46, 43, 31, 45); g.lineBetween(74, 40, 90, 37); g.lineBetween(74, 43, 89, 45);
@@ -360,7 +358,35 @@ class Game extends Phaser.Scene {
       g.fillStyle(0xd5dde4); g.fillEllipse(107, 19, 12, 16); g.lineStyle(2, INK, 1); g.strokeEllipse(107, 19, 12, 16);
       [[24, 60], [96, 58]].forEach(([x, y]) => { g.fillStyle(fur); g.fillEllipse(x, y, 16, 11); g.lineStyle(2.5, INK, 1); g.strokeEllipse(x, y, 16, 11); });
     });
-    bossTex('boss', 0xff6b5e, 0xd9483d, false); bossTex('boss2', 0x39a2e6, 0x2777b8, true);
+    // jefe 2: rata gorda en patineta (gorra al revés, brazos abiertos para el equilibrio); skater/skater2 = giro de las ruedas
+    const skater = (key, spin) => this.tex(key, 120, 104, g => {
+      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2;
+      // ruedas y tabla
+      [30, 90].forEach(x => { g.fillStyle(0x3d3a4a); g.fillCircle(x, 94, 8); g.fillStyle(0xd5dde4); g.fillCircle(x, 94, 3.5); g.lineStyle(2, 0xd5dde4, 1); const a = spin; g.lineBetween(x + Math.cos(a) * 4, 94 + Math.sin(a) * 4, x + Math.cos(a) * 7, 94 + Math.sin(a) * 7); });
+      g.fillStyle(0xff8a3d); g.fillRoundedRect(12, 78, 96, 10, 5); g.fillTriangle(6, 72, 16, 78, 16, 88); g.fillTriangle(114, 72, 104, 78, 104, 88);
+      g.fillStyle(0xffc15e); g.fillRect(20, 79, 80, 3);
+      g.lineStyle(2.5, INK, 1); g.strokeRoundedRect(12, 78, 96, 10, 5);
+      // patas sobre la tabla
+      [[44, 74], [76, 74]].forEach(([x, y]) => { g.fillStyle(furD); g.fillEllipse(x, y, 18, 10); g.lineStyle(2, INK, 1); g.strokeEllipse(x, y, 18, 10); });
+      // brazos abiertos
+      [[-1, 22, 50], [1, 98, 46]].forEach(([d, x, y]) => { g.fillStyle(fur); g.fillEllipse(x, y, 22, 12); g.lineStyle(2.5, INK, 1); g.strokeEllipse(x, y, 22, 12); g.fillStyle(pink); g.fillCircle(x + d * 10, y, 4); });
+      // cuerpo y cabeza de frente
+      g.fillStyle(fur); g.fillEllipse(60, 58, 58, 34); g.lineStyle(3, INK, 1); g.strokeEllipse(60, 58, 58, 34);
+      g.fillStyle(belly); g.fillEllipse(60, 62, 34, 20);
+      [[-1, 33], [1, 87]].forEach(([d, x]) => { g.fillStyle(fur); g.fillCircle(x, 17, 12); g.lineStyle(3, INK, 1); g.strokeCircle(x, 17, 12); g.fillStyle(pink); g.fillCircle(x, 18, 7); });
+      g.fillStyle(fur); g.fillEllipse(60, 33, 52, 42); g.lineStyle(3, INK, 1); g.strokeEllipse(60, 33, 52, 42);
+      // gorra al revés
+      g.fillStyle(0xff4f6a); g.fillEllipse(60, 15, 40, 16); g.fillRoundedRect(57, 5, 30, 8, 4); g.lineStyle(2.5, INK, 1); g.strokeEllipse(60, 15, 40, 16);
+      g.fillStyle(belly); g.fillEllipse(60, 42, 28, 18);
+      g.fillStyle(0xffffff); g.fillCircle(50, 31, 7); g.fillCircle(70, 31, 7);
+      g.fillStyle(INK); g.fillCircle(51, 32.5, 3.8); g.fillCircle(69, 32.5, 3.8);
+      g.fillStyle(0xffffff); g.fillCircle(49.8, 31, 1.4); g.fillCircle(67.8, 31, 1.4);
+      g.lineStyle(3, INK, 1); g.lineBetween(41, 22, 55, 27); g.lineBetween(79, 22, 65, 27);
+      g.fillStyle(pink); g.fillEllipse(60, 40, 10, 7); g.lineStyle(2, INK, 1); g.strokeEllipse(60, 40, 10, 7);
+      g.fillStyle(0xffffff); g.fillRect(55, 45, 5, 6); g.fillRect(60, 45, 5, 6); g.lineStyle(1.5, INK, 1); g.strokeRect(55, 45, 5, 6); g.strokeRect(60, 45, 5, 6);
+      g.lineStyle(1.5, INK, 0.7); g.lineBetween(46, 41, 32, 38); g.lineBetween(46, 44, 33, 46); g.lineBetween(74, 41, 88, 38); g.lineBetween(74, 44, 87, 46);
+    });
+    skater('skater', 0); skater('skater2', Math.PI / 2);
     this.tex('spike', 30, 22, g => { g.fillStyle(0xd23c3c); g.fillTriangle(0, 22, 7, 2, 15, 22); g.fillTriangle(15, 22, 22, 2, 30, 22); g.fillStyle(0xff8a8a); g.fillTriangle(5, 22, 7, 8, 9, 22); g.fillTriangle(20, 22, 22, 8, 24, 22); });
     this.tex('goal', 100, 100, g => {
       const pts = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 20 : 46, a = -Math.PI / 2 + i * Math.PI / 5; pts.push(new Phaser.Math.Vector2(50 + Math.cos(a) * r, 52 + Math.sin(a) * r)); }
@@ -543,7 +569,6 @@ class Game extends Phaser.Scene {
     this.spikes = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group({ allowGravity: false });
     this.bullets = this.physics.add.group({ allowGravity: false });
-    this.hazards = this.physics.add.group(); // cereal que cae del jefe 2
     this.coinBodies = this.physics.add.group({ bounceX: 0.45, bounceY: 0.55, collideWorldBounds: true, dragX: 220 });
     // atravesables: solo sostienen a lo que viene cayendo desde arriba
     const oneWayOk = (o, seg) => seg.body.enable && (seg.kind !== 'oneway' || (o.body.velocity.y >= 0 && o.body.prev.y + o.body.height <= seg.body.top + 6));
@@ -782,12 +807,20 @@ class Game extends Phaser.Scene {
     let rf = r; while (!BLOCK.includes(this.ch(c, rf + 1))) rf++;
     let rc = r; while (!BLOCK.includes(this.ch(c, rc - 1))) rc--;
     const x = c * T + T / 2, y = r * T + T / 2;
-    // zona 1: rata del cereal (se lanza en picada); zona 2: rata furiosa (más rápida, alterna picada y lluvia de cereal)
-    const z = this.zoneOf(area), angry = z >= 1;
-    const e = this.enemies.create(x, y, angry ? 'boss2' : 'boss').setDepth(8);
-    e.body.moves = false; e.body.setSize(90, 62).setOffset(15, 22);
-    const hp = angry ? 30 : 24;
-    Object.assign(e, { kind: 'boss', hp, maxHp: hp, hx: x, hy: y, floorY: (rf + 1) * T, ceilY: rc * T, active2: false, state: 'idle', timer: 0, vx: angry ? 160 : 120, kx: 0, area, row: r, angry, attacks: 0 });
+    // zona 1: rata del cereal (flota en su bowl y se lanza en picada); zona 2 en adelante: rata en patineta (patina por el piso)
+    const skate = this.zoneOf(area) >= 1;
+    const e = this.enemies.create(x, y, skate ? 'skater' : 'boss').setDepth(8);
+    if (skate) e.body.setSize(84, 74).setOffset(18, 22); else e.body.setSize(90, 62).setOffset(15, 22);
+    e.body.moves = false;
+    const hp = skate ? 60 : 24; // la patinadora está al nivel del piso y recibe disparos más seguido: necesita más vida para que la pelea dure
+    Object.assign(e, { kind: 'boss', hp, maxHp: hp, hx: x, hy: y, floorY: (rf + 1) * T, ceilY: rc * T, active2: false, state: 'idle', timer: 0, vx: 120, kx: 0, area, row: r, skate });
+    if (skate) {
+      // recorre todo el piso de pared a pared
+      let L = c; while (!BLOCK.includes(this.ch(L - 1, rf))) L--;
+      let R = c; while (!BLOCK.includes(this.ch(R + 1, rf))) R++;
+      Object.assign(e, { minX: L * T + 56, maxX: (R + 1) * T - 56, jy: 0, jvy: 0, dir: 1, spd: 0, passes: 0, trail: 0 });
+      e.y = e.floorY - 52;
+    }
     e.bar = this.add.graphics().setDepth(13);
     this.bosses.push(e);
   }
@@ -829,7 +862,6 @@ class Game extends Phaser.Scene {
     this.physics.add.collider(s, this.movers, (ps, m) => { if (ps.body.touching.down) p.ground = m; });
     this.physics.add.overlap(s, this.enemies, (ps, e) => this.hurtPlayer(p, e.x, e.y));
     this.physics.add.overlap(s, this.spikes, (ps, sp) => this.hurtPlayer(p, ps.x, sp.flipY ? sp.y - 40 : sp.y + 40));
-    this.physics.add.overlap(s, this.hazards, (ps, hz) => { if (hz.active) { this.hurtPlayer(p, hz.x, hz.y); this.popCrumb(hz); } });
     this.players.push(p);
     if (idx === 0) {
       // las bolitas no se destruyen: golpean, rebotan, caen y se desvanecen
@@ -1098,7 +1130,6 @@ class Game extends Phaser.Scene {
     this.updateBreakers(ms);
     this.moverList.forEach(m => { if (m.x <= m.minX && m.body.velocity.x < 0) m.setVelocityX(m.spd); else if (m.x >= m.maxX && m.body.velocity.x > 0) m.setVelocityX(-m.spd); });
     this.updateEnemies(dt, time);
-    this.updateHazards();
     this.updateBullets(ms);
     this.updateCoins(dt, time);
     this.updateRewards(time);
@@ -1334,7 +1365,6 @@ class Game extends Phaser.Scene {
   killBoss(e) {
     const x = e.x, y = e.y;
     e.bar.destroy(); e.destroy(); this.bosses = this.bosses.filter(b => b !== e);
-    this.hazards.getChildren().slice().forEach(h => this.popCrumb(h));
     this.hitstop(160);
     this.time.delayedCall(170, () => {
       this.cameras.main.shake(350, 0.012); Sfx.boom();
@@ -1453,6 +1483,7 @@ class Game extends Phaser.Scene {
     });
   }
   updateBoss(e, dt, t) {
+    if (e.skate) { this.updateSkater(e, dt, t); return; }
     const ms = dt * 1000, floorY = e.floorY;
     if (!e.active2) {
       e.y = e.hy + Math.sin(t * 2) * 6;
@@ -1466,22 +1497,7 @@ class Game extends Phaser.Scene {
       const sp = Math.abs(e.vx);
       e.hx += e.vx * dt; if (e.hx < 100) { e.hx = 100; e.vx = sp; } else if (e.hx > W - 100) { e.hx = W - 100; e.vx = -sp; }
       e.x = e.hx + e.kx; e.y = e.hy + Math.sin(t * 3) * 10;
-      e.timer -= ms;
-      if (e.timer <= 0) {
-        e.attacks++;
-        // la rata furiosa alterna: picada, lluvia de cereal, picada…
-        if (e.angry && e.attacks % 2 === 0) { e.state = 'shake'; e.timer = 600; }
-        else { e.state = 'warn'; e.timer = 550; }
-      }
-    } else if (e.state === 'shake') {
-      e.x = e.hx + (Math.random() - 0.5) * 10; e.timer -= ms;
-      e.rotation = Math.sin(t * 40) * 0.12;
-      if (e.timer <= 0) {
-        e.rotation = 0; Sfx.roar(); this.cameras.main.shake(200, 0.006);
-        // lluvia: 5 aros de cereal en abanico que caen; dejan huecos para esquivar
-        for (let i = 0; i < 5; i++) this.time.delayedCall(i * 140, () => { if (e.active) this.dropCrumb(e.x, e.y + 20, (i - 2) * 95 + (Math.random() - 0.5) * 30, e.floorY); });
-        e.state = 'hover'; e.timer = 2000;
-      }
+      e.timer -= ms; if (e.timer <= 0) { e.state = 'warn'; e.timer = 550; }
     } else if (e.state === 'warn') {
       e.x = e.hx + (Math.random() - 0.5) * 8; e.timer -= ms;
       e.setTint(Math.floor(t * 20) % 2 ? 0xff6666 : 0xffffff);
@@ -1504,20 +1520,67 @@ class Game extends Phaser.Scene {
       e.hx = e.x; e.y = approach(e.y, e.hy, 260 * dt);
       if (Math.abs(e.y - e.hy) < 2) { e.state = 'hover'; e.timer = 2400; }
     }
+    this.drawBossBar(e);
+  }
+  drawBossBar(e) {
     const g = e.bar; g.clear();
     g.fillStyle(INK, 0.8); g.fillRoundedRect(e.x - 50, e.y - 66, 100, 12, 5);
     g.fillStyle(0xff5c8a); g.fillRoundedRect(e.x - 48, e.y - 64, 96 * e.hp / e.maxHp, 8, 4);
   }
+  // rata en patineta: frena (ahí se le pega más fácil), avisa, patina de pared a pared varias pasadas y derrapa.
+  // Desde la mitad de la vida va más rápido, da una pasada más y salta (ollie) cuando pasa bajo alguien que está en las tablas.
+  updateSkater(e, dt, t) {
+    const ms = dt * 1000, base = e.floorY - 52, half = e.hp <= e.maxHp / 2;
+    const alive = this.players.filter(p => !p.dead);
+    if (!e.active2) {
+      e.x = e.hx; e.y = base; e.rotation = Math.sin(t * 2) * 0.03;
+      if (this.areaIdx === e.area && !this.riding && alive.some(p => p.s.y < e.floorY - 10 && p.s.y > e.ceilY)) {
+        e.active2 = true; e.state = 'brake'; e.timer = 1300; Sfx.roar(); this.cameras.main.shake(300, 0.008);
+        this.tweens.add({ targets: e, scaleX: 1.2, scaleY: 0.85, duration: 120, yoyo: true, repeat: 1 });
+      }
+      return;
+    }
+    // ollie: salto con su propia gravedad
+    if (e.jy < 0 || e.jvy < 0) {
+      e.jvy += 2000 * dt; e.jy += e.jvy * dt;
+      if (e.jy >= 0) { e.jy = 0; e.jvy = 0; this.fxDust.explode(12, e.x, e.floorY - 4); this.cameras.main.shake(140, 0.008); Sfx.land(); e.setScale(1.2, 0.85); this.tweens.add({ targets: e, scaleX: 1, scaleY: 1, duration: 160, ease: 'Back.out' }); }
+    }
+    const wheels = sp => { if (!e.isTinted) e.setTexture(Math.floor(t * sp) % 2 ? 'skater2' : 'skater'); };
+    if (e.state === 'brake') {
+      e.timer -= ms; e.rotation = Math.sin(t * 5) * 0.06; wheels(0);
+      if (e.timer <= 0) { e.state = 'warn'; e.timer = 600; }
+    } else if (e.state === 'warn') {
+      e.timer -= ms; e.x = e.hx + (Math.random() - 0.5) * 8;
+      e.setTint(Math.floor(t * 20) % 2 ? 0xff6666 : 0xffffff);
+      if (e.timer <= 0) {
+        e.clearTint();
+        const tgt = alive.sort((a, b) => Math.abs(a.s.x - e.x) - Math.abs(b.s.x - e.x))[0];
+        e.dir = tgt && tgt.s.x < e.hx ? -1 : 1; e.spd = half ? 340 : 270; e.passes = half ? 3 : 2; e.jumped = false;
+        e.state = 'roll'; Sfx.whoosh();
+      }
+    } else if (e.state === 'roll') {
+      e.hx += e.dir * e.spd * dt; e.rotation = e.dir * 0.08; wheels(22);
+      if (t * 1000 - e.trail > 60) { e.trail = t * 1000; this.fxDust.explode(2, e.x - e.dir * 30, e.floorY - 4); }
+      // ollie: solo desde la mitad, cuando va a pasar por debajo de alguien parado en una tabla
+      if (half && !e.jumped && e.jy === 0 && alive.some(p => p.s.y < e.floorY - 110 && p.s.y > e.floorY - 260 && Math.sign(p.s.x - e.x) === e.dir && Math.abs(p.s.x - e.x) < 200)) {
+        e.jumped = true; e.jvy = -760; Sfx.boing(); e.setScale(0.85, 1.2); this.tweens.add({ targets: e, scaleX: 1, scaleY: 1, duration: 200 });
+      }
+      if (e.hx <= e.minX || e.hx >= e.maxX) {
+        e.hx = Phaser.Math.Clamp(e.hx, e.minX, e.maxX); e.dir = -e.dir; e.passes--; e.jumped = false;
+        this.cameras.main.shake(120, 0.007); this.fxDust.explode(10, e.dir > 0 ? e.minX - 40 : e.maxX + 40, e.floorY - 30); Sfx.land();
+        e.setScale(0.8, 1.15); this.tweens.add({ targets: e, scaleX: 1, scaleY: 1, duration: 180, ease: 'Back.out' });
+        if (e.passes <= 0) { e.state = 'skid'; e.vroll = e.dir * e.spd * 0.8; }
+      }
+    } else if (e.state === 'skid') {
+      e.vroll = approach(e.vroll, 0, 700 * dt); e.hx = Phaser.Math.Clamp(e.hx + e.vroll * dt, e.minX, e.maxX);
+      e.rotation = -Math.sign(e.vroll) * 0.16; wheels(10);
+      if (t * 1000 - e.trail > 40) { e.trail = t * 1000; this.fxDust.explode(3, e.x + Math.sign(e.vroll) * 30, e.floorY - 4); }
+      if (Math.abs(e.vroll) < 5) { e.state = 'brake'; e.timer = 1800; e.rotation = 0; }
+    }
+    e.x = e.hx + e.kx; e.y = base + e.jy;
+    this.drawBossBar(e);
+  }
 
-  dropCrumb(x, y, vx, floorY) {
-    const h = this.hazards.create(x, y, 'crumb').setDepth(9);
-    h.body.setSize(18, 18).setOffset(3, 3); h.body.setGravityY(900 - C.GRAV);
-    h.setVelocity(vx, -380); h.floorY = floorY; h.spin = (Math.random() - 0.5) * 0.4;
-  }
-  popCrumb(h) { if (!h.active) return; this.fxGold.explode(6, h.x, h.y); h.destroy(); }
-  updateHazards() {
-    this.hazards.getChildren().slice().forEach(h => { h.rotation += h.spin; if (h.y > h.floorY - 10) { this.fxDust.explode(5, h.x, h.floorY - 4); this.popCrumb(h); } });
-  }
   updateBreakers(ms) {
     for (const s of this.breakers) {
       if (s.broken) continue;

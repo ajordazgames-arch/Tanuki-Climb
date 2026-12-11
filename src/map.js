@@ -6,7 +6,7 @@
 // R recompensa enjaulada   P inicio   * estrella (te lleva volando al siguiente W)   + estrella que aparece al derrotar a los enemigos de su sección   W punto de llegada   F puerta final a la persecución
 // X caja que se rompe a disparos   Q inicio de la persecución   C punto de control de la persecución
 // J gelatina (rebota muy alto al pisarla)   h ratón saltarín (camina y da saltitos)
-// Cada zona termina con su jefe: zona 1 la rata del cereal, zona 2 la rata furiosa (otro ataque), zona 3 la licuadora que te persigue.
+// Cada zona termina con su jefe: zona 1 la rata del cereal, zona 2 la rata en patineta, zona 3 la licuadora que te persigue.
 // Diseño estilo Kirby: cada 3 salas entra UN elemento nuevo (se presenta seguro, se desarrolla, luego un giro) y se mezcla después.
 // MUNDO 1: salas cortas, cada una con un solo reto. Al terminar, la estrella te lleva a la siguiente.
 // Las salas se juegan en orden (de la 1 a la 9); en la grilla quedan apiladas de abajo hacia arriba.
@@ -187,7 +187,7 @@ const WORLD1 = [
 ];
 
 // ===================== ZONA 2: LA ALACENA (12 salas) =====================
-// 1-3 bandejas móviles · 4-6 ratones con globo · 7-9 gelatinas · 10-11 mezcla · 12 jefe (rata furiosa)
+// 1-3 bandejas móviles · 4-6 ratones con globo · 7-9 gelatinas · 10-11 mezcla · 12 jefe (rata en patineta)
 const ZONE2 = [
   // 1. Presenta la bandeja: te lleva por una fila de monedas
   { name: 'bandeja', rows: [
@@ -413,24 +413,25 @@ const ZONE2 = [
     '..W.............',
     '################',
   ]},
-  // 12. Jefe: la rata furiosa (se lanza en picada y además hace llover cereal)
+  // 12. Jefe: la rata en patineta. Patina por el piso de pared a pared; las tablas sirven para esquivarla
+  // (desde la mitad de su vida también salta hasta las tablas de los lados; las de arriba siempre son seguras).
   { name: 'jefe 2', rows: [
     '################',
-    '................',
     '................',
     '.......+........',
     '................',
     '................',
+    '................',
+    '..====....====..',
+    '................',
+    '................',
+    '................',
+    '=====......=====',
+    '................',
+    '................',
     '.......K........',
-    '................',
-    '................',
-    '................',
-    '===..........===',
-    '................',
-    '................',
-    '................',
     '..o.o.o.o.o.o...',
-    '..W..........JJ.',
+    '..W.............',
     '################',
   ]},
 ];
