@@ -7,7 +7,7 @@ rm -rf build/poki build/poki_test && mkdir -p build/poki
 cp node_modules/phaser/dist/phaser.min.js build/poki/phaser.min.js
 node -e "const L=require('./level/world1.json');require('fs').writeFileSync('build/poki/level.js','window.TANUKI_LEVEL = '+JSON.stringify({grid:L.grid,areas:L.areas,secRanges:L.secRanges})+';\n')"
 python3 - <<'PY'
-m = open('src/map.js').read().replace("if (typeof module !== 'undefined') module.exports = { WORLD1, SECTIONS, CHALLENGES, CHASE, assembleLevel };", '')
+import re; m = re.sub(r"^if \(typeof module.*$", '', open('src/map.js').read(), flags=re.M)
 g = open('src/game.js').read()
 open('build/poki/game.js', 'w').write('{\n' + m + '\n' + g + '\n}\n')
 open('build/poki/index.html', 'w').write('''<!DOCTYPE html>

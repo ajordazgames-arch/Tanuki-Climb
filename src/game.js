@@ -11,13 +11,21 @@ const C = {
   SHOOT_RANGE: 300, SEE_DELAY: 900, SHOOT_EVERY: 110, STILL_DELAY: 60, BULLET_V: 1050,
   BREAK_TIME: 650, BREAK_RESPAWN: 3000, DOOR_TIME: 420,
   MAGNET: 105, RESPAWN_DELAY: 420, INVULN: 1300, HEARTS: 5, HURT_INV: 1200,
-  MON_SPEED: 70, MON_CATCHUP: 230, MON_MERCY: 48, MON_START: 520
+  MON_SPEED: 70, MON_CATCHUP: 230, MON_MERCY: 48, MON_START: 520,
+  SPRING_V: 1380, HOP_EVERY: 1500, HOP_H: 70, HOP_T: 520, FIRST_SEE: 300
 };
 const W = C.W;
+// ---- vista: en vertical se ve la columna de 540x960 como siempre; en horizontal se acerca (720 de alto visible)
+// y el resto del ancho muestra los gabinetes a los lados. El HUD se ancla a las esquinas de lo que se ve.
+const VIEW = { w: 540, h: 960, land: false };
+function viewFor(sw, sh, portraitOnly) {
+  if (portraitOnly || sw <= sh) return { w: 540, h: 960, land: false };
+  const h = 720; return { w: Math.max(540, Math.round(h * sw / sh)), h, land: true };
+}
 const COLORS = [0xff5c8a, 0xffcf3a, 0x39c2ff, 0x7ee36b];
 const INK = 0x1d1b26;
-const BLOCK = '#SHGb';          // tiles que bloquean
-const STAND = '#=bSHG';         // tiles donde se puede parar
+const BLOCK = '#SHGbJ';         // tiles que bloquean
+const STAND = '#=bSHGJ';        // tiles donde se puede parar
 
 let seed = 11;
 function rng() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
@@ -64,7 +72,9 @@ const Sfx = (() => {
     open() { [0, 2, 4, 2, 4].forEach((k, i) => tone(YO[k] * 2, 0.18, 'triangle', 0.12, null, i * 0.07)); },
     roar() { tone(110, 0.5, 'sawtooth', 0.15, 70); tone(160, 0.4, 'square', 0.06, 90, 0.05); },
     boom() { tone(90, 0.6, 'sawtooth', 0.2, 40); [0, 2, 4].forEach((k, i) => tone(YO[k] * 2, 0.25, 'triangle', 0.12, null, 0.15 + i * 0.08)); },
-    win() { YO.forEach((f, i) => tone(f * 2, 0.3, 'triangle', 0.15, null, i * 0.09)); }
+    win() { YO.forEach((f, i) => tone(f * 2, 0.3, 'triangle', 0.15, null, i * 0.09)); },
+    boing() { tone(180, 0.28, 'sine', 0.18, 760); tone(360, 0.18, 'triangle', 0.06, 900, 0.04); },
+    hop() { tone(260, 0.1, 'sine', 0.05, 420); }
   };
 })();
 
@@ -74,7 +84,7 @@ const Sfx = (() => {
 // ---- cocina: la pared son los gabinetes, el hueco es la pared de azulejos, entre salas va una encimera ----
 const PAL = { surface: 0x6cc4a8, node: 0x4a9c84, nodeHi: 0xfff6e0, hole: 0xe7f6ec, holeBot: 0xd3ecdc, grout: 0xbfe0cc, edge: 0x3e8a73, rim: 0xffffff, knob: 0xfff6e0, oneway: [0xc98a50, 0xeab47c] };
 const lerpColor = (a, b, k) => { const ar = a >> 16, ag = a >> 8 & 255, ab = a & 255, br = b >> 16, bgc = b >> 8 & 255, bb = b & 255; return (Math.round(ar + (br - ar) * k) << 16) | (Math.round(ag + (bgc - ag) * k) << 8) | Math.round(ab + (bb - ab) * k); };
-const LEVEL_KEY = 'tanuki_level_v3'; // v1 y v2 quedan guardados aparte por si hay que recuperarlos
+const LEVEL_KEY = 'tanuki_level_v4'; // v4: 3 zonas (v1–v3, el mundo de 9 salas, quedan guardados aparte por si hay que recuperarlos)
 function defaultLevel() { const a = assembleLevel(); return { grid: a.grid.slice(), areas: a.areas.map(x => Object.assign({}, x)), secRanges: a.secRanges.map(x => Object.assign({}, x)) }; }
 // versión de Poki: sin editor ni atajos de prueba, y con el nivel final incluido en el build
 const POKI_BUILD = typeof window !== 'undefined' && !!window.TANUKI_LEVEL;
@@ -86,7 +96,8 @@ function loadLevel() {
 function saveLevel() { try { localStorage.setItem(LEVEL_KEY, JSON.stringify(LEVEL)); } catch (e) {} cloudSave(); }
 let LEVEL = loadLevel();
 // ---- nivel en la nube: lo que se edita queda guardado en el juego publicado (no solo en este navegador) ----
-const Cloud = { db: null, state: 'off', timer: null, writing: false, pending: false, again: false, path: 'levels/world1' };
+// 'levels/zonas' es el nivel de 3 zonas; 'levels/world1' (el mundo de 9 salas) queda en la nube como respaldo
+const Cloud = { db: null, state: 'off', timer: null, writing: false, pending: false, again: false, path: 'levels/zonas' };
 const levelKey = d => JSON.stringify([d.grid, d.areas, d.secRanges]);
 const validLevel = d => d && Array.isArray(d.grid) && Array.isArray(d.areas) && Array.isArray(d.secRanges) && d.grid.length > 10 && d.grid.every(r => typeof r === 'string' && r.length === 18);
 function cloudSave() { if (!Cloud.db) return; Cloud.pending = true; Cloud.state = 'saving'; clearTimeout(Cloud.timer); Cloud.timer = setTimeout(cloudFlush, 700); }
@@ -142,7 +153,8 @@ class Game extends Phaser.Scene {
     seed = 11;
     data = data || {};
     this.worldDone = false; this.hint = null; this.tut = null; this.pointer = null; this.players = []; this.coinCount = 0; this.chain = 0; this.lastCoinT = -9999; this.won = false; this.hsUntil = 0;
-    this.areaIdx = 0; this.transit = false;
+    this.areaIdx = 0; this.transit = false; this.bosses = []; this.measured = new Set(); this.zoneMeasured = -1;
+    applyView(this);
     this.gfx = this.make.graphics({ x: 0, y: 0, add: false });
     this.makeTextures();
     this.makeFx();
@@ -160,25 +172,60 @@ class Game extends Phaser.Scene {
     if (data.start) this.teleport(data.start.x, data.start.y, data.start.area, false);
     // botón para volver al editor
     if (!POKI_BUILD) {
-      const eb = this.add.image(W / 2, 46, 'ed_edit').setScrollFactor(0).setDepth(120).setInteractive({ useHandCursor: true });
+      const eb = this.add.image(0, 0, 'ed_edit').setScrollFactor(0).setDepth(120).setInteractive({ useHandCursor: true });
       eb.on('pointerdown', (ptr, lx, ly, ev) => { if (ev) ev.stopPropagation(); Poki.stop(); this.scene.start('ed', { scroll: this.cameras.main.scrollY }); });
       this.editBtn = eb;
     }
     // botón para reiniciar el juego desde el principio
-    const rb = this.add.image(POKI_BUILD ? W / 2 : W / 2 + 54, 46, 'ed_restart').setScrollFactor(0).setDepth(120).setInteractive({ useHandCursor: true });
+    const rb = this.add.image(0, 0, 'ed_restart').setScrollFactor(0).setDepth(120).setInteractive({ useHandCursor: true });
     rb.on('pointerdown', (ptr, lx, ly, ev) => { if (ev) ev.stopPropagation(); this.scene.restart({}); });
     this.restartBtn = rb;
-    // Poki: la carga terminó; el mundo empieza (para ver cuántos lo completan) y la sala 1 empieza
+    this.layoutUI();
+    this.scale.on('resize', this.onResize, this);
+    this.events.once('shutdown', () => this.scale.off('resize', this.onResize, this));
+    // Poki: la carga terminó; la zona y la sala 1 empiezan
     Poki.loaded();
-    Poki.measure('world', 1, 'start');
-    this.mRoom = null; this.measureRoom();
+    this.measureRoom();
   }
-  // evento de progreso: cada sala es un nivel (1, 2, 3…)
+  onResize() {
+    if (!this.sys.isActive()) return;
+    applyView(this); this.layoutUI(); this.placeHint();
+    this.cameras.main.scrollY = this.camTarget(this.players[0].s.y, false);
+    this.updateTerrain(true);
+  }
+  // HUD anclado a lo que se ve: corazones arriba a la izquierda, monedas y botones arriba a la derecha (en horizontal, en las esquinas)
+  layoutUI() {
+    const VW = VIEW.w, VH = VIEW.h, land = VIEW.land, bs = land ? 1.25 : 1;
+    this.hearts.forEach(row => row.forEach((h, i) => h.setPosition(34 + i * 36, 46 + this.hearts.indexOf(row) * 40)));
+    if (land) {
+      this.restartBtn.setPosition(VW - 40, 42).setScale(bs);
+      if (this.editBtn) this.editBtn.setPosition(VW - 40 - 64, 42).setScale(bs);
+      const right = (this.editBtn ? VW - 40 - 128 : VW - 40 - 64) - 20;
+      this.coinText.setOrigin(1, 0.5).setPosition(right, 46); this.placeCoinIcon();
+    } else {
+      this.restartBtn.setPosition(POKI_BUILD ? W / 2 : W / 2 + 54, 46).setScale(1);
+      if (this.editBtn) this.editBtn.setPosition(W / 2, 46).setScale(1);
+      this.coinText.setOrigin(0, 0.5).setPosition(W - 122, 46); this.coinIcon.setPosition(W - 150, 46);
+    }
+    // slider táctil abajo a la izquierda; en el teléfono horizontal es más grande para que se pueda agarrar
+    // tamaño mínimo de 44 px reales para la perilla (64 px de diseño) también en teléfonos chicos
+    const px = this.scale.displayScale ? 1 / this.scale.displayScale.y : 1, ss = Math.max(land ? 1.4 : 1, 46 / (64 * px));
+    this.slider.sc = ss; this.slider.range = 70 * ss;
+    this.slider.x = land ? 40 + 105 * ss : 150; this.slider.y = land ? VH - 30 - 35 * ss : 820;
+    this.sliderTrack.setPosition(this.slider.x, this.slider.y).setScale(ss); this.sliderKnob.setPosition(this.slider.x + this.slider.dx, this.slider.y).setScale(ss);
+  }
+  placeCoinIcon() { if (VIEW.land) this.coinIcon.setPosition(this.coinText.x - this.coinText.width - 30, 46); }
+  zoneOf(ai) { const a = this.areas[ai]; return a && a.zone != null ? a.zone : 0; }
+  // eventos de progreso: cada sala es un nivel (1, 2, 3… seguido entre zonas); cada zona es un 'world'
   measureRoom() {
     if (this.mRoom === this.areaIdx) return;
     this.mRoom = this.areaIdx;
     const pos = this.rooms.indexOf(this.areaIdx);
-    if (pos >= 0) Poki.measure('level', pos + 1, 'start');
+    if (pos < 0 || this.measured.has(pos)) return; // las salas de reto no cuentan, y volver de una no repite el evento
+    this.measured.add(pos);
+    const z = this.zoneOf(this.areaIdx);
+    if (z > this.zoneMeasured) { this.zoneMeasured = z; Poki.measure('world', z + 1, 'start'); }
+    Poki.measure('level', pos + 1, 'start');
   }
 
   // ---------- texturas provisionales ----------
@@ -242,8 +289,8 @@ class Game extends Phaser.Scene {
     this.tex('ring', 40, 40, g => { g.lineStyle(4, 0xffffff); g.strokeCircle(20, 20, 17); });
     this.tex('coin', 42, 42, g => { g.fillStyle(0xe8962a); g.fillCircle(21, 21, 20); g.fillStyle(0xffcc3d); g.fillCircle(21, 20, 17); g.lineStyle(3, 0xe8962a); g.strokeCircle(21, 20, 10); g.fillStyle(0xfff3b0); g.fillEllipse(14, 13, 6, 9); });
     // ---- enemigos insecto (miran a la izquierda; se voltean al caminar) ----
-    const mouse = (key, step) => this.tex(key, 46, 38, g => {
-      const fur = 0x9c96ad, furD = 0x7d7790, belly = 0xe6e1ee, pink = 0xff9fb2;
+    const mouse = (key, step, fur = 0x9c96ad, furD = 0x7d7790) => this.tex(key, 46, 38, g => {
+      const belly = 0xe6e1ee, pink = 0xff9fb2;
       g.lineStyle(2.5, INK, 1); g.beginPath(); g.moveTo(40, 24); g.lineTo(44, 18); g.lineTo(43, 10); g.lineTo(40, 6); g.strokePath();
       g.fillStyle(furD); [[16, 33], [33, 33]].forEach(([x, y], i) => g.fillEllipse(x + (i ? -step : step), y, 9, 6));
       g.fillStyle(fur); g.fillEllipse(27, 23, 30, 22); g.lineStyle(2.5, INK, 1); g.strokeEllipse(27, 23, 30, 22);
@@ -257,22 +304,31 @@ class Game extends Phaser.Scene {
       g.lineStyle(1.5, INK, 0.6); g.lineBetween(5, 27, 0, 30); g.lineBetween(7, 27, 3, 32);
     });
     mouse('walker', 2); mouse('walker2', -2);
-    const wasp = (key, up) => this.tex(key, 52, 36, g => {
-      g.fillStyle(0xffffff, 0.75); g.lineStyle(2, INK, 0.7);
-      if (up) { g.fillEllipse(22, 7, 14, 16); g.strokeEllipse(22, 7, 14, 16); g.fillEllipse(31, 8, 12, 14); g.strokeEllipse(31, 8, 12, 14); }
-      else { g.fillEllipse(19, 13, 18, 9); g.strokeEllipse(19, 13, 18, 9); g.fillEllipse(32, 13, 16, 8); g.strokeEllipse(32, 13, 16, 8); }
-      g.fillStyle(0xffc531); g.fillEllipse(34, 22, 28, 18);
-      g.fillStyle(INK); g.fillRect(28, 13, 4, 18); g.fillRect(36, 14, 4, 16); g.fillTriangle(46, 20, 46, 26, 52, 23);
-      g.lineStyle(2.5, INK, 1); g.strokeEllipse(34, 22, 28, 18);
-      g.fillStyle(0xffc531); g.fillCircle(14, 21, 10); g.lineStyle(2.5, INK, 1); g.strokeCircle(14, 21, 10);
-      g.fillStyle(0xffffff); g.fillCircle(10, 19, 4); g.fillCircle(17, 19, 4);
-      g.fillStyle(INK); g.fillCircle(9.2, 19.8, 2.2); g.fillCircle(16.2, 19.8, 2.2);
-      g.lineStyle(2, INK, 1); g.lineBetween(9, 12, 5, 5); g.lineBetween(16, 12, 17, 4);
+    mouse('hopper', 2, 0xc9925e, 0x9e6c3e); mouse('hopper2', -2, 0xc9925e, 0x9e6c3e);
+    // ratón colgado de un globo (volador)
+    const balloon = (key, sw) => this.tex(key, 56, 78, g => {
+      const fur = 0x9c96ad, furD = 0x7d7790, pink = 0xff9fb2;
+      g.lineStyle(2, INK, 0.9); g.beginPath(); g.moveTo(28, 38); g.lineTo(28 + sw, 46); g.lineTo(28, 54); g.strokePath();
+      g.fillStyle(0xff5c5c); g.fillEllipse(28, 20, 36, 38); g.lineStyle(2.5, INK, 1); g.strokeEllipse(28, 20, 36, 38);
+      g.fillStyle(0xff5c5c); g.fillTriangle(24, 41, 32, 41, 28, 36); g.lineStyle(2, INK, 1); g.strokeTriangle(24, 42, 32, 42, 28, 37);
+      g.fillStyle(0xffffff, 0.75); g.fillEllipse(20, 12, 7, 11);
+      // patitas colgando y bracitos agarrando el hilo
+      g.fillStyle(furD); g.fillEllipse(22 - sw * 0.5, 76, 7, 5); g.fillEllipse(34 + sw * 0.5, 76, 7, 5);
+      g.fillStyle(fur); g.fillEllipse(28, 66, 22, 18); g.lineStyle(2.5, INK, 1); g.strokeEllipse(28, 66, 22, 18);
+      g.fillStyle(fur); g.fillCircle(19, 53, 5.5); g.fillCircle(37, 53, 5.5); g.lineStyle(2, INK, 1); g.strokeCircle(19, 53, 5.5); g.strokeCircle(37, 53, 5.5);
+      g.fillStyle(pink); g.fillCircle(19, 53, 3); g.fillCircle(37, 53, 3);
+      g.fillStyle(fur); g.fillEllipse(28, 60, 20, 16); g.lineStyle(2.5, INK, 1); g.strokeEllipse(28, 60, 20, 16);
+      g.fillStyle(0xffffff); g.fillCircle(24, 59, 3.4); g.fillCircle(32, 59, 3.4);
+      g.fillStyle(INK); g.fillCircle(24, 59.6, 1.9); g.fillCircle(32, 59.6, 1.9);
+      g.fillStyle(pink); g.fillCircle(28, 64, 2.4);
+      g.fillStyle(fur); g.fillCircle(28 + sw * 0.3, 48, 3.2); g.lineStyle(1.5, INK, 1); g.strokeCircle(28 + sw * 0.3, 48, 3.2);
     });
-    wasp('flyer', true); wasp('flyer2', false);
+    balloon('flyer', 2); balloon('flyer2', -2);
+    // cereal que llueve en el ataque de la rata furiosa
+    this.tex('crumb', 24, 24, g => { g.lineStyle(6, 0xffb43d, 1); g.strokeCircle(12, 12, 7); g.lineStyle(2, INK, 0.9); g.strokeCircle(12, 12, 10); g.strokeCircle(12, 12, 4); });
     // mini-jefe: rata gorda de frente, metida en un bowl de cereal con leche, cuchara en mano
-    this.tex('boss', 120, 96, g => {
-      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2, bowl = 0xff6b5e, bowlD = 0xd9483d, milk = 0xfdfaf2;
+    const bossTex = (key, bowl, bowlD, angry) => this.tex(key, 120, 96, g => {
+      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2, milk = 0xfdfaf2;
       const arc = (cx, cy, rx, ry, a0, a1, n) => { const v = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; v.push(new Phaser.Math.Vector2(cx + rx * Math.cos(a), cy + ry * Math.sin(a))); } return v; };
       // borde trasero del bowl
       g.fillStyle(bowlD); g.fillEllipse(60, 60, 112, 24);
@@ -285,7 +341,7 @@ class Game extends Phaser.Scene {
       g.fillStyle(0xffffff); g.fillCircle(49, 28, 8); g.fillCircle(71, 28, 8);
       g.fillStyle(INK); g.fillCircle(50, 30, 4.2); g.fillCircle(70, 30, 4.2);
       g.fillStyle(0xffffff); g.fillCircle(48.5, 28.5, 1.5); g.fillCircle(68.5, 28.5, 1.5);
-      g.lineStyle(3.5, INK, 1); g.lineBetween(39, 17, 54, 22); g.lineBetween(81, 17, 66, 22);
+      g.lineStyle(3.5, INK, 1); if (angry) { g.lineBetween(38, 14, 56, 25); g.lineBetween(82, 14, 64, 25); } else { g.lineBetween(39, 17, 54, 22); g.lineBetween(81, 17, 66, 22); }
       g.fillStyle(pink); g.fillEllipse(60, 38, 11, 8); g.lineStyle(2, INK, 1); g.strokeEllipse(60, 38, 11, 8);
       g.fillStyle(0xffffff); g.fillRect(55, 44, 5, 7); g.fillRect(60, 44, 5, 7); g.lineStyle(1.5, INK, 1); g.strokeRect(55, 44, 5, 7); g.strokeRect(60, 44, 5, 7);
       g.lineStyle(1.5, INK, 0.7); g.lineBetween(46, 40, 30, 37); g.lineBetween(46, 43, 31, 45); g.lineBetween(74, 40, 90, 37); g.lineBetween(74, 43, 89, 45);
@@ -304,6 +360,7 @@ class Game extends Phaser.Scene {
       g.fillStyle(0xd5dde4); g.fillEllipse(107, 19, 12, 16); g.lineStyle(2, INK, 1); g.strokeEllipse(107, 19, 12, 16);
       [[24, 60], [96, 58]].forEach(([x, y]) => { g.fillStyle(fur); g.fillEllipse(x, y, 16, 11); g.lineStyle(2.5, INK, 1); g.strokeEllipse(x, y, 16, 11); });
     });
+    bossTex('boss', 0xff6b5e, 0xd9483d, false); bossTex('boss2', 0x39a2e6, 0x2777b8, true);
     this.tex('spike', 30, 22, g => { g.fillStyle(0xd23c3c); g.fillTriangle(0, 22, 7, 2, 15, 22); g.fillTriangle(15, 22, 22, 2, 30, 22); g.fillStyle(0xff8a8a); g.fillTriangle(5, 22, 7, 8, 9, 22); g.fillTriangle(20, 22, 22, 8, 24, 22); });
     this.tex('goal', 100, 100, g => {
       const pts = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 20 : 46, a = -Math.PI / 2 + i * Math.PI / 5; pts.push(new Phaser.Math.Vector2(50 + Math.cos(a) * r, 52 + Math.sin(a) * r)); }
@@ -389,12 +446,16 @@ class Game extends Phaser.Scene {
       g.fillStyle(INK); g.fillRoundedRect(7, 8, 34, 58, { tl: 17, tr: 17, bl: 0, br: 0 });
       g.fillStyle(0xff5c8a); g.fillCircle(17, 28, 4); g.fillCircle(31, 28, 4);
     });
+    // licuadora: borde del vaso, jugo con olas y burbujas (sube desde abajo); las aspas giran aparte
     this.tex('monster', 540, 200, g => {
-      g.fillStyle(0x3b2a55); g.fillRect(0, 60, 540, 140);
-      for (let x = 0; x <= 540; x += 60) g.fillCircle(x, 70, 40);
-      g.fillStyle(0xffffff); for (let x = 20; x < 540; x += 40) g.fillTriangle(x, 52, x + 20, 52, x + 10, 78);
-      g.fillStyle(0x2a1d40); g.fillRect(0, 150, 540, 50);
+      g.fillStyle(0xe0466e); g.fillRect(0, 60, 540, 140);
+      g.fillStyle(0xff6b8a); for (let x = -30; x <= 570; x += 60) g.fillCircle(x, 66, 34);
+      g.fillStyle(0xff6b8a); g.fillRect(0, 66, 540, 40);
+      g.fillStyle(0xffffff, 0.5); [[60, 120, 9], [130, 150, 6], [300, 130, 11], [420, 160, 7], [480, 112, 5], [220, 172, 5]].forEach(([x, y, r]) => g.fillCircle(x, y, r));
+      g.fillStyle(0xb7c3cc); g.fillRect(0, 34, 540, 16); g.fillStyle(0xe3eaef); g.fillRect(0, 34, 540, 6); g.lineStyle(3, INK, 1); g.lineBetween(0, 50, 540, 50);
+      g.fillStyle(0xffffff, 0.35); g.fillRect(24, 56, 16, 140); g.fillRect(504, 56, 10, 140);
     });
+    this.tex('blade', 220, 40, g => { g.fillStyle(0xd5dde4); g.fillEllipse(55, 20, 110, 22); g.fillEllipse(165, 20, 110, 22); g.lineStyle(3, INK, 1); g.strokeEllipse(55, 20, 110, 22); g.strokeEllipse(165, 20, 110, 22); g.fillStyle(0x6e6a7d); g.fillCircle(110, 20, 13); g.lineStyle(3, INK, 1); g.strokeCircle(110, 20, 13); });
     this.tex('eye', 76, 76, g => { g.fillStyle(0xffffff); g.fillCircle(38, 38, 34); g.lineStyle(4, 0x2a1d40); g.strokeCircle(38, 38, 34); });
     this.tex('pupil', 30, 30, g => { g.fillStyle(INK); g.fillCircle(15, 15, 14); g.fillStyle(0xffffff); g.fillCircle(10, 10, 4); });
     this.tex('switch', 30, 30, g => { g.fillStyle(0xc99a2e); g.fillRoundedRect(0, 0, 30, 30, 6); g.fillStyle(0xf0c75a); g.fillRoundedRect(3, 3, 24, 18, 5); g.fillStyle(0x8a6418); g.fillTriangle(15, 6, 8, 17, 22, 17); });
@@ -419,6 +480,7 @@ class Game extends Phaser.Scene {
     this.tex('ed_mov', 30, 30, g => { g.fillStyle(0x2f5f9e); g.fillRoundedRect(0, 0, 30, 20, 5); g.fillStyle(0xffffff); g.fillTriangle(4, 10, 10, 5, 10, 15); g.fillTriangle(26, 10, 20, 5, 20, 15); });
     this.tex('ed_gateH', 30, 30, g => { g.fillStyle(0xc99a2e); g.fillRect(0, 0, 30, 30); g.fillStyle(0x8a6418); for (let x = 4; x < 30; x += 8) g.fillRect(x, 2, 3, 26); g.fillStyle(0xfff3b0); g.fillCircle(15, 15, 5); });
     this.tex('ed_gateG', 30, 30, g => { g.fillStyle(0xb2397f); g.fillRect(0, 0, 30, 30); g.fillStyle(0x7a2f6b); for (let x = 4; x < 30; x += 8) g.fillRect(x, 2, 3, 26); });
+    this.tex('ed_spring', 30, 30, g => { g.fillStyle(0xff5c8a); g.fillRoundedRect(0, 0, 30, 30, 7); g.fillStyle(0xffffff, 0.75); g.fillRoundedRect(5, 5, 5, 16, 3); });
     this.tex('ed_flag', 30, 30, g => { g.fillStyle(INK); g.fillRect(6, 3, 3, 26); g.fillStyle(0x3fae5a); g.fillTriangle(9, 4, 26, 10, 9, 16); });
     this.tex('ed_erase', 30, 30, g => { g.lineStyle(4, 0xd23c3c); g.lineBetween(6, 6, 24, 24); g.lineBetween(24, 6, 6, 24); });
     this.tex('ed_land', 30, 30, g => { g.fillStyle(0x3fae5a); g.fillRect(4, 25, 22, 4); g.fillTriangle(15, 22, 7, 12, 23, 12); g.fillRect(12, 2, 6, 11); });
@@ -433,7 +495,7 @@ class Game extends Phaser.Scene {
   platTex(kind, w, h) {
     const key = `pl_${kind}_${w}_${h}`;
     if (this.textures.exists(key)) return key;
-    const col = { oneway: PAL.oneway, cloud: [0xffffff, 0xd9efff], break: [0xd9a14f, 0xf2c27a], moving: [0x2f5f9e, 0x6a9ad6], gate: [0xc99a2e, 0xf0c75a] }[kind];
+    const col = { oneway: PAL.oneway, cloud: [0xffffff, 0xd9efff], break: [0xd9a14f, 0xf2c27a], moving: [0x2f5f9e, 0x6a9ad6], gate: [0xc99a2e, 0xf0c75a], spring: [0xff5c8a, 0xff9ab5] }[kind];
     this.tex(key, w, h, g => {
       g.fillStyle(col[0]); g.fillRoundedRect(0, 0, w, h, Math.min(8, h / 2));
       g.fillStyle(col[1]); g.fillRect(4, 0, w - 8, 4);
@@ -441,6 +503,7 @@ class Game extends Phaser.Scene {
       if (kind === 'oneway') { g.fillStyle(0x000000, 0.18); g.fillRect(4, h - 4, w - 8, 4); g.fillStyle(0x000000, 0.1); for (let x = 40; x < w - 10; x += 60) g.fillRect(x, 6, 2, h - 12); }
       if (kind === 'break') { g.fillStyle(0x6b3f22); for (let x = 12; x < w - 6; x += 22) { g.fillCircle(x, 12 + (x % 3) * 3, 3); g.fillCircle(x + 9, 20 - (x % 2) * 6, 2.4); } g.lineStyle(2, 0xb07a34, 1); g.strokeRoundedRect(1, 1, w - 2, h - 2, Math.min(8, h / 2)); }
       if (kind === 'gate') { g.fillStyle(0x8a6418); for (let x = 9; x < w - 4; x += 15) g.fillRect(x, 4, 5, h - 8); }
+      if (kind === 'spring') { g.fillStyle(0xd9396b); g.fillRect(3, h - 7, w - 6, 5); g.fillStyle(0xffffff, 0.75); g.fillRoundedRect(7, 7, 8, h - 16, 4); for (let x = 24; x < w - 8; x += 26) g.fillCircle(x, 11, 3); g.lineStyle(2.5, INK, 1); g.strokeRoundedRect(1, 1, w - 2, h - 2, Math.min(8, h / 2)); }
     });
     return key;
   }
@@ -480,6 +543,7 @@ class Game extends Phaser.Scene {
     this.spikes = this.physics.add.staticGroup();
     this.enemies = this.physics.add.group({ allowGravity: false });
     this.bullets = this.physics.add.group({ allowGravity: false });
+    this.hazards = this.physics.add.group(); // cereal que cae del jefe 2
     this.coinBodies = this.physics.add.group({ bounceX: 0.45, bounceY: 0.55, collideWorldBounds: true, dragX: 220 });
     // atravesables: solo sostienen a lo que viene cayendo desde arriba
     const oneWayOk = (o, seg) => seg.body.enable && (seg.kind !== 'oneway' || (o.body.velocity.y >= 0 && o.body.prev.y + o.body.height <= seg.body.top + 6));
@@ -531,6 +595,12 @@ class Game extends Phaser.Scene {
           s.refreshBody(); Object.assign(s, { kind: 'break', homeX: s.x, homeY: s.y, stand: 0, broken: false, stoodNow: false, c0: c, c1: e, r });
           this.breakers.push(s); c = e + 1; continue;
         }
+        if (t === 'J') {
+          const e = run('J'), w = (e - c + 1) * T;
+          const s = this.plats.create(x + w / 2, y + T / 2, this.platTex('spring', w, T)).setDepth(5);
+          s.refreshBody(); Object.assign(s, { kind: 'spring', c0: c, c1: e, r, homeY: s.y });
+          c = e + 1; continue;
+        }
         if (t === 'G' || t === 'H') {
           const e = run(t), w = (e - c + 1) * T;
           const s = this.plats.create(x + w / 2, y + T / 2, this.platTex('gate', w, T)).setDepth(5);
@@ -557,7 +627,7 @@ class Game extends Phaser.Scene {
         else if (t === '^') { const sp = this.spikes.create(cx, y + T - 11, 'spike').setDepth(6); sp.body.setSize(24, 12).setOffset(3, 10); }
         else if (t === 'v') { const sp = this.spikes.create(cx, y + 11, 'spike').setDepth(6).setFlipY(true); sp.body.setSize(24, 12).setOffset(3, 0); }
         else if (t === 'o') { this.addCoin(cx, cy); this.grid[r][c] = '.'; }
-        else if (t === 'w') { this.addWalker(c, r, areaOf(r)); this.grid[r][c] = '.'; }
+        else if (t === 'w' || t === 'h') { this.addWalker(c, r, areaOf(r), t === 'h'); this.grid[r][c] = '.'; }
         else if (t === 'f') { this.addFlyer(c, r, areaOf(r)); this.grid[r][c] = '.'; }
         else if (t === 'K') { this.addBoss(c, r, areaOf(r)); this.grid[r][c] = '.'; }
         else if (t === 'P') { this.spawn = { x: this.fitX(c, r), y: y + T - 29 }; this.grid[r][c] = '.'; }
@@ -601,79 +671,89 @@ class Game extends Phaser.Scene {
       d.btn.on('pointerdown', () => { if (d.btn.visible) d.t = C.DOOR_TIME; });
     });
     // monstruo de la persecución
-    const mon = this.add.image(W / 2, 0, 'monster').setOrigin(0.5, 0).setDepth(15).setVisible(false);
-    const monBody = this.add.rectangle(W / 2, 0, W, 1400, 0x2a1d40).setOrigin(0.5, 0).setDepth(15).setVisible(false);
+    const mon = this.add.tileSprite(W / 2, 0, W * 5, 200, 'monster').setOrigin(0.5, 0).setDepth(15).setVisible(false).setTilePosition(-W * 2, 0);
+    const monBody = this.add.rectangle(W / 2, 0, W * 5, 1400, 0xe0466e).setOrigin(0.5, 0).setDepth(15).setVisible(false);
+    this.blades = [140, 400].map(x => this.add.image(x, 0, 'blade').setDepth(15.5).setVisible(false));
     const eyes = [150, 390].map(x => ({ e: this.add.image(x, 0, 'eye').setDepth(16).setVisible(false), p: this.add.image(x, 0, 'pupil').setDepth(17).setVisible(false), x }));
     this.chase = { on: false, y: 0, img: mon, body: monBody, eyes, cp: null, wake: 0, lastRumble: 0 };
   }
+  // el terreno se dibuja por partes (32 filas) solo cerca de la cámara: el nivel completo es muy alto para tenerlo entero en la GPU
   drawTerrain() {
     const th = PAL, R = this.rows, air = (c, r) => r >= 0 && r < R && c >= 0 && c < 18 && this.grid[r][c] !== '#';
-    // la pared del tallo es la roca conectada a los bordes; lo demás son repisas sueltas
+    // la pared es la roca conectada a los bordes; lo demás son repisas sueltas
     const comp = this.grid.map(r => r.map(() => 0)), q = [[0, 0]]; comp[0][0] = 1;
     while (q.length) { const [r, c] = q.pop(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < R && cc >= 0 && cc < 18 && !comp[rr][cc] && this.grid[rr][cc] === '#') { comp[rr][cc] = 1; q.push([rr, cc]); } }); }
     const wall = (c, r) => r < 0 || r >= R || c < 0 || c >= 18 || comp[r][c] === 1;
     const loose = (c, r) => !air(c, r) && !wall(c, r);
-    // fibras del tallo y nudos entre salas
+    this.terrain = { wall, loose, air, chunks: new Map(), CH: 32 };
     const bg = this.add.graphics().setDepth(0);
-    // puertas de gabinete: un par de puertas en una textura que se repite (barato de dibujar)
+    // puertas de gabinete: un par de puertas en una textura que se repite (barato de dibujar); sigue a los lados en horizontal
     if (!this.textures.exists('cabTile')) this.tex('cabTile', 180, 120, g => {
       g.fillStyle(th.surface); g.fillRect(0, 0, 180, 120);
       g.lineStyle(3, th.node, 0.55); g.strokeRoundedRect(6, 6, 78, 108, 8); g.strokeRoundedRect(96, 6, 78, 108, 8);
       g.fillStyle(th.knob); g.fillCircle(74, 60, 4); g.fillCircle(106, 60, 4);
     });
-    this.add.tileSprite(0, 0, W, this.LH, 'cabTile').setOrigin(0, 0).setDepth(0);
+    this.add.tileSprite(-1800, 0, W + 3600, this.LH, 'cabTile').setOrigin(0, 0).setDepth(0).setTilePosition(-1800, 0);
     const sorted = this.areas.slice().sort((a, b) => a.y0 - b.y0);
     for (let i = 0; i + 1 < sorted.length; i++) {
       const y = (sorted[i].y1 + sorted[i + 1].y0) / 2;
-      bg.fillStyle(th.node); bg.fillRect(0, y - 4, W, 20);
-      bg.fillStyle(th.nodeHi); bg.fillRoundedRect(-6, y - 16, W + 12, 14, 5);
+      bg.fillStyle(th.node); bg.fillRect(-1800, y - 4, W + 3600, 20);
+      bg.fillStyle(th.nodeHi); bg.fillRoundedRect(-1806, y - 16, W + 3612, 14, 5);
     }
-    const CH = 32;
-    for (let r0 = 0; r0 < R; r0 += CH) {
-      const rN = Math.min(R, r0 + CH), g = this.make.graphics({ x: 0, y: 0, add: false });
-      const Y = r => (r - r0) * T;
-      // borde claro siguiendo el contorno del tallo, un poco separado del hueco
-      for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
-        if (!wall(c, r)) continue;
-        g.fillStyle(th.rim);
-        // en partes de una sola casilla de grosor no va borde (se vería doble)
-        if (!wall(c, r + 1) && wall(c, r - 1)) g.fillRect(c * T - 10, Y(r) + T - 11, T + 20, 5);
-        if (!wall(c, r - 1) && wall(c, r + 1)) g.fillRect(c * T - 10, Y(r) + 6, T + 20, 5);
-        if (!wall(c + 1, r) && wall(c - 1, r)) g.fillRect(c * T + T - 11, Y(r) - 10, 5, T + 20);
-        if (!wall(c - 1, r) && wall(c + 1, r)) g.fillRect(c * T + 6, Y(r) - 10, 5, T + 20);
-      }
-      // hueco con degradado y sombra interior junto a la pared
-      for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
-        if (wall(c, r)) continue;
-        const a = this.areas.find(a => r >= a.r0 && r < a.r1), k = a ? (r - a.r0) / Math.max(1, a.r1 - a.r0) : 0;
-        g.fillStyle(lerpColor(th.hole, th.holeBot, k)); g.fillRect(c * T, Y(r), T, T);
-        // azulejos de 60 px
-        g.fillStyle(th.grout); if (r % 2 === 0) g.fillRect(c * T, Y(r), T, 2); if (c % 2 === 0) g.fillRect(c * T, Y(r), 2, T);
-      }
-      for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
-        if (wall(c, r)) continue;
-        [[0.26, 0], [0.15, 5], [0.07, 10]].forEach(([al, o]) => {
-          g.fillStyle(th.edge, al);
-          if (wall(c, r - 1)) g.fillRect(c * T, Y(r) + o, T, 5);
-          if (wall(c, r + 1)) g.fillRect(c * T, Y(r) + T - o - 5, T, 5);
-          if (wall(c - 1, r)) g.fillRect(c * T + o, Y(r), 5, T);
-          if (wall(c + 1, r)) g.fillRect(c * T + T - o - 5, Y(r), 5, T);
-        });
-      }
-      // repisas sueltas: trozos macizos de bambú con sombra debajo
-      for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
-        if (!loose(c, r)) continue;
-        const up = loose(c, r - 1), dn = loose(c, r + 1), lf = loose(c - 1, r), rt = loose(c + 1, r);
-        const Rr = 9, rad = { tl: !up && !lf ? Rr : 0, tr: !up && !rt ? Rr : 0, bl: !dn && !lf ? Rr : 0, br: !dn && !rt ? Rr : 0 };
-        const x = c * T, y = Y(r);
-        if (!dn) { g.fillStyle(th.edge, 0.18); g.fillRoundedRect(x + 2, y + 6, T - 4, T, { tl: 0, tr: 0, bl: rad.bl, br: rad.br }); }
-        g.fillStyle(th.surface); g.fillRoundedRect(x, y, T, T, rad);
-        if (!up) { g.fillStyle(th.nodeHi); g.fillRoundedRect(x, y, T, 9, { tl: rad.tl, tr: rad.tr, bl: 0, br: 0 }); }
-        if (!dn) { g.fillStyle(th.node); g.fillRoundedRect(x, y + T - 5, T, 5, { tl: 0, tr: 0, bl: rad.bl, br: rad.br }); }
-      }
-      const rt = this.add.renderTexture(0, r0 * T, W, (rN - r0) * T).setOrigin(0, 0).setDepth(2);
-      rt.draw(g, 0, 0); g.destroy();
+    this.updateTerrain(true);
+  }
+  updateTerrain(force) {
+    const tr = this.terrain; if (!tr) return;
+    const cam = this.cameras.main, CHp = tr.CH * T, sy = cam.scrollY;
+    if (!force && tr.lastY != null && Math.abs(sy - tr.lastY) < 120) return;
+    tr.lastY = sy;
+    const i0 = Math.max(0, Math.floor((sy - 600) / CHp)), i1 = Math.min(Math.ceil(this.rows / tr.CH) - 1, Math.floor((sy + VIEW.h + 600) / CHp));
+    tr.chunks.forEach((rt, i) => { if (i < i0 - 1 || i > i1 + 1) { rt.destroy(); tr.chunks.delete(i); } });
+    for (let i = i0; i <= i1; i++) if (!tr.chunks.has(i)) tr.chunks.set(i, this.drawChunk(i));
+  }
+  drawChunk(i) {
+    const th = PAL, tr = this.terrain, { wall, loose } = tr, R = this.rows, r0 = i * tr.CH, rN = Math.min(R, r0 + tr.CH);
+    const g = this.make.graphics({ x: 0, y: 0, add: false }), Y = r => (r - r0) * T;
+    // borde claro siguiendo el contorno de la pared, un poco separado del hueco
+    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+      if (!wall(c, r)) continue;
+      g.fillStyle(th.rim);
+      if (!wall(c, r + 1) && wall(c, r - 1)) g.fillRect(c * T - 10, Y(r) + T - 11, T + 20, 5);
+      if (!wall(c, r - 1) && wall(c, r + 1)) g.fillRect(c * T - 10, Y(r) + 6, T + 20, 5);
+      if (!wall(c + 1, r) && wall(c - 1, r)) g.fillRect(c * T + T - 11, Y(r) - 10, 5, T + 20);
+      if (!wall(c - 1, r) && wall(c + 1, r)) g.fillRect(c * T + 6, Y(r) - 10, 5, T + 20);
     }
+    // hueco con degradado y azulejos de 60 px
+    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+      if (wall(c, r)) continue;
+      const a = this.areas.find(a => r >= a.r0 && r < a.r1), k = a ? (r - a.r0) / Math.max(1, a.r1 - a.r0) : 0;
+      g.fillStyle(lerpColor(th.hole, th.holeBot, k)); g.fillRect(c * T, Y(r), T, T);
+      g.fillStyle(th.grout); if (r % 2 === 0) g.fillRect(c * T, Y(r), T, 2); if (c % 2 === 0) g.fillRect(c * T, Y(r), 2, T);
+    }
+    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+      if (wall(c, r)) continue;
+      [[0.26, 0], [0.15, 5], [0.07, 10]].forEach(([al, o]) => {
+        g.fillStyle(th.edge, al);
+        if (wall(c, r - 1)) g.fillRect(c * T, Y(r) + o, T, 5);
+        if (wall(c, r + 1)) g.fillRect(c * T, Y(r) + T - o - 5, T, 5);
+        if (wall(c - 1, r)) g.fillRect(c * T + o, Y(r), 5, T);
+        if (wall(c + 1, r)) g.fillRect(c * T + T - o - 5, Y(r), 5, T);
+      });
+    }
+    // repisas sueltas con tope de encimera y sombra debajo
+    for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
+      if (!loose(c, r)) continue;
+      const up = loose(c, r - 1), dn = loose(c, r + 1), lf = loose(c - 1, r), rt = loose(c + 1, r);
+      const Rr = 9, rad = { tl: !up && !lf ? Rr : 0, tr: !up && !rt ? Rr : 0, bl: !dn && !lf ? Rr : 0, br: !dn && !rt ? Rr : 0 };
+      const x = c * T, y = Y(r);
+      if (!dn) { g.fillStyle(th.edge, 0.18); g.fillRoundedRect(x + 2, y + 6, T - 4, T, { tl: 0, tr: 0, bl: rad.bl, br: rad.br }); }
+      g.fillStyle(th.surface); g.fillRoundedRect(x, y, T, T, rad);
+      if (!up) { g.fillStyle(th.nodeHi); g.fillRoundedRect(x, y, T, 9, { tl: rad.tl, tr: rad.tr, bl: 0, br: 0 }); }
+      if (!dn) { g.fillStyle(th.node); g.fillRoundedRect(x, y + T - 5, T, 5, { tl: 0, tr: 0, bl: rad.bl, br: rad.br }); }
+    }
+    const rt = this.add.renderTexture(0, r0 * T, W, (rN - r0) * T).setOrigin(0, 0).setDepth(2);
+    rt.draw(g, 0, 0); g.destroy();
+    return rt;
   }
   addMover(min, max, y, w, spd) {
     const m = this.movers.create((min + max) / 2, y + 12, this.platTex('moving', w, 24)).setDepth(5);
@@ -682,31 +762,34 @@ class Game extends Phaser.Scene {
     m.setVelocityX(spd);
     this.moverList.push(m);
   }
-  addWalker(c, r, area) {
+  addWalker(c, r, area, hopper) {
     const ok = k => !BLOCK.includes(this.ch(k, r)) && STAND.includes(this.ch(k, r + 1)) && this.ch(k, r) !== '^';
     let L = c; while (ok(L - 1)) L--;
     let R = c; while (ok(R + 1)) R++;
-    const e = this.enemies.create(c * T + T / 2, (r + 1) * T - 18, 'walker').setDepth(8);
+    const e = this.enemies.create(c * T + T / 2, (r + 1) * T - 18, hopper ? 'hopper' : 'walker').setDepth(8);
     e.body.moves = false; e.body.setSize(36, 28).setOffset(5, 6);
-    Object.assign(e, { kind: 'walker', hp: 2, minX: L * T + 22, maxX: (R + 1) * T - 22, dir: this.areas[area] && (this.areas[area].kind === 'room' || this.areas[area].kind === 'intro') ? -1 : rng() < 0.5 ? -1 : 1, speed: 55, kx: 0, area, bx: c * T + T / 2, row: r });
+    Object.assign(e, { kind: 'walker', hopper: !!hopper, hp: 2, minX: L * T + 22, maxX: (R + 1) * T - 22, dir: this.areas[area] && (this.areas[area].kind === 'room' || this.areas[area].kind === 'intro') ? -1 : rng() < 0.5 ? -1 : 1, speed: hopper ? 70 : 55, kx: 0, area, bx: c * T + T / 2, by: e.y, row: r, hopT: -rng() * C.HOP_EVERY });
   }
   addFlyer(c, r, area) {
     let L = c; while (!BLOCK.includes(this.ch(L - 1, r))) L--;
     let R = c; while (!BLOCK.includes(this.ch(R + 1, r))) R++;
     const x = c * T + T / 2, amp = Math.max(0, Math.min(80, x - L * T - 30, (R + 1) * T - x - 30));
     const e = this.enemies.create(x, r * T + T / 2, 'flyer').setDepth(8);
-    e.body.moves = false; e.body.setSize(34, 26).setOffset(9, 5);
+    e.body.moves = false; e.body.setSize(36, 66).setOffset(10, 6);
     Object.assign(e, { kind: 'flyer', hp: 2, bx: x, by: e.y, amp, ph: rng() * 6.28, kx: 0, area, row: r });
   }
   addBoss(c, r, area) {
     let rf = r; while (!BLOCK.includes(this.ch(c, rf + 1))) rf++;
     let rc = r; while (!BLOCK.includes(this.ch(c, rc - 1))) rc--;
     const x = c * T + T / 2, y = r * T + T / 2;
-    const e = this.enemies.create(x, y, 'boss').setDepth(8);
+    // zona 1: rata del cereal (se lanza en picada); zona 2: rata furiosa (más rápida, alterna picada y lluvia de cereal)
+    const z = this.zoneOf(area), angry = z >= 1;
+    const e = this.enemies.create(x, y, angry ? 'boss2' : 'boss').setDepth(8);
     e.body.moves = false; e.body.setSize(90, 62).setOffset(15, 22);
-    Object.assign(e, { kind: 'boss', hp: 24, maxHp: 24, hx: x, hy: y, floorY: (rf + 1) * T, ceilY: rc * T, active2: false, state: 'idle', timer: 0, vx: 120, kx: 0, area, row: r });
-    this.boss = e;
-    this.bossBar = this.add.graphics().setDepth(13);
+    const hp = angry ? 30 : 24;
+    Object.assign(e, { kind: 'boss', hp, maxHp: hp, hx: x, hy: y, floorY: (rf + 1) * T, ceilY: rc * T, active2: false, state: 'idle', timer: 0, vx: angry ? 160 : 120, kx: 0, area, row: r, angry, attacks: 0 });
+    e.bar = this.add.graphics().setDepth(13);
+    this.bosses.push(e);
   }
   addCoin(x, y) {
     const c = this.add.image(x, y, 'coin').setDepth(4);
@@ -728,7 +811,7 @@ class Game extends Phaser.Scene {
       puff: false, ps: 1, sx: 1, sy: 1, svx: 0, svy: 0, runPh: 0, kick: 0, hp: C.HEARTS, knock: 0 };
     this.physics.add.collider(s, this.plats, (ps, seg) => {
       const b = ps.body;
-      if ((b.blocked.down || b.touching.down) && b.bottom <= seg.body.top + 6) { p.ground = seg; if (seg.kind === 'break') seg.stoodNow = true; }
+      if ((b.blocked.down || b.touching.down) && b.bottom <= seg.body.top + 6) { p.ground = seg; if (seg.kind === 'break') seg.stoodNow = true; if (seg.kind === 'spring') p.spring = seg; }
       if (seg.kind === 'switch' && !seg.used && (b.blocked.up || b.touching.up) && b.top >= seg.body.bottom - 8) this.hitSwitch(seg);
     }, (ps, seg) => {
       if (!seg.body.enable) return false;
@@ -746,6 +829,7 @@ class Game extends Phaser.Scene {
     this.physics.add.collider(s, this.movers, (ps, m) => { if (ps.body.touching.down) p.ground = m; });
     this.physics.add.overlap(s, this.enemies, (ps, e) => this.hurtPlayer(p, e.x, e.y));
     this.physics.add.overlap(s, this.spikes, (ps, sp) => this.hurtPlayer(p, ps.x, sp.flipY ? sp.y - 40 : sp.y + 40));
+    this.physics.add.overlap(s, this.hazards, (ps, hz) => { if (hz.active) { this.hurtPlayer(p, hz.x, hz.y); this.popCrumb(hz); } });
     this.players.push(p);
     if (idx === 0) {
       // las bolitas no se destruyen: golpean, rebotan, caen y se desvanecen
@@ -772,7 +856,8 @@ class Game extends Phaser.Scene {
     this.input.on('pointerdown', ptr => {
       Sfx.init(); if (!this.won && !this.riding) Poki.start(); if (ptr.wasTouch && !this.isTouch) { this.isTouch = true; this.showButtons(true); }
       // un dedo que empieza en la zona del slider lo controla hasta que se levante
-      if (this.isTouch && this.slider.id === null && ptr.x < 310 && ptr.y > 730) this.slider.id = ptr.id;
+      const sl = this.slider;
+      if (this.isTouch && sl.id === null && Math.abs(ptr.x - sl.x) < 160 * sl.sc && ptr.y > sl.y - 90 * sl.sc) sl.id = ptr.id;
     });
     this.input.on('pointerup', ptr => { if (ptr.id === this.slider.id) this.slider.id = null; });
     this.input.keyboard.on('keydown', () => { Sfx.init(); if (!this.won && !this.riding) Poki.start(); });
@@ -807,7 +892,7 @@ class Game extends Phaser.Scene {
     this.hearts = [0, 1].map(row => Array.from({ length: C.HEARTS }, (_, i) => this.add.image(34 + i * 36, 46 + row * 40, 'heart').setScrollFactor(0).setDepth(100).setVisible(row === 0)));
     this.lastHp = [C.HEARTS, C.HEARTS];
     // táctil: el slider de abajo a la izquierda mueve; tocar en cualquier otra parte salta
-    this.slider = { x: 150, y: 820, range: 70, id: null, dx: 0 };
+    this.slider = { x: 150, y: 820, range: 70, id: null, dx: 0, sc: 1 };
     this.sliderTrack = this.add.image(this.slider.x, this.slider.y, 'sliderTrack').setScrollFactor(0).setDepth(100);
     this.sliderKnob = this.add.image(this.slider.x, this.slider.y, 'sliderKnob').setScrollFactor(0).setDepth(101);
     this.showButtons(this.isTouch);
@@ -825,11 +910,17 @@ class Game extends Phaser.Scene {
   }
   showButtons(v) { [this.sliderTrack, this.sliderKnob].forEach(b => b.setVisible(v)); }
   // barra del mundo: un punto por sala y el cofre al final
-  worldBarX(i) { const n = this.rooms.length, sp = 28, x0 = W / 2 - (n * sp) / 2; return x0 + i * sp; }
+  zoneRooms(z) { return this.rooms.filter(a => this.zoneOf(a) === z); }
+  worldBarX(i) { const n = this.barN || 1, sp = n > 12 ? 24 : 28, x0 = VIEW.w / 2 - (n * sp) / 2; return x0 + i * sp; }
   drawProgress() {
     const g = this.prog; g.clear();
-    const n = this.rooms.length; if (n < 2) { this.barChest.setVisible(false); return; }
-    const cur = Math.max(0, this.rooms.indexOf(this.areaIdx)), done = this.worldDone ? n : this.riding ? cur + 1 : cur, y = 112, t = this.time.now;
+    // en una sala de reto se muestra la zona de la sala de donde vino
+    let ai = this.areaIdx; if (this.rooms.indexOf(ai) < 0 && this.lastRoom != null) ai = this.lastRoom;
+    const zr = this.zoneRooms(this.zoneOf(ai)), n = zr.length; this.barN = n;
+    if (n < 2) { this.barChest.setVisible(false); return; }
+    this.barChest.setVisible(true);
+    const ri = this.riding ? zr.indexOf(this.riding.area) : -1;
+    const cur = Math.max(0, zr.indexOf(ai)), done = this.worldDone ? n : ri >= 0 ? ri + 1 : cur, y = 112, t = this.time.now;
     g.lineStyle(6, INK, 0.3); g.lineBetween(this.worldBarX(0), y, this.worldBarX(n), y);
     g.lineStyle(6, 0xffcc3d, 1); if (done > 0) g.lineBetween(this.worldBarX(0), y, this.worldBarX(Math.min(done, n)), y);
     for (let i = 0; i < n; i++) {
@@ -841,13 +932,13 @@ class Game extends Phaser.Scene {
     this.barChest.setPosition(this.worldBarX(n) + 6, y - 2);
   }
   // al terminar una sala: la barra grande con el porcentaje y el cofre (no detiene el juego)
-  showRoomProgress(done) {
-    const n = this.rooms.length; if (n < 2) return;
-    const from = (done - 1) / n, to = done / n, y = 236, bw = 360, bx = W / 2 - bw / 2 - 24, D = 150;
+  showRoomProgress(done, n, zoneEnd) {
+    if (n < 2) return;
+    const from = (done - 1) / n, to = done / n, y = 236, bw = 360, bx = VIEW.w / 2 - bw / 2 - 24, D = 150;
     const box = this.add.container(0, 0).setScrollFactor(0).setDepth(D).setAlpha(0);
     const g = this.add.graphics();
     const chest = this.add.image(bx + bw + 40, y - 6, 'chest').setScale(1.15);
-    const txt = this.add.text(W / 2 - 24, y - 52, Math.round(from * 100) + '%', { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: '44px', fontStyle: '900', color: '#ffffff', stroke: '#1d1b26', strokeThickness: 9 }).setOrigin(0.5);
+    const txt = this.add.text(VIEW.w / 2 - 24, y - 52, Math.round(from * 100) + '%', { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: '44px', fontStyle: '900', color: '#ffffff', stroke: '#1d1b26', strokeThickness: 9 }).setOrigin(0.5);
     box.add([g, chest, txt]);
     const draw = f => {
       g.clear();
@@ -865,8 +956,20 @@ class Game extends Phaser.Scene {
       onComplete: () => {
         Sfx.appear(); txt.setScale(1.35); this.tweens.add({ targets: txt, scale: 1, duration: 220, ease: 'Back.out' });
         this.tweens.add({ targets: chest, angle: { from: -14, to: 0 }, scale: { from: 1.45, to: 1.15 }, duration: 320, ease: 'Back.out' });
+        // fin de zona: el frasco se abre y suelta monedas que vuelan al contador (sin detener el juego)
+        if (zoneEnd) this.time.delayedCall(350, () => {
+          chest.setTexture('chestOpen'); Sfx.open(); Sfx.boom(); this.cameras.main.flash(160, 255, 240, 200);
+          this.tweens.add({ targets: chest, scaleX: { from: 1.6, to: 1.15 }, scaleY: { from: 0.8, to: 1.15 }, duration: 380, ease: 'Back.out' });
+          for (let i = 0; i < 20; i++) {
+            const c = this.add.image(chest.x, chest.y, 'coin').setScrollFactor(0).setDepth(D + 1).setScale(0.8);
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, d = 70 + Math.random() * 110;
+            this.tweens.add({ targets: c, x: chest.x + Math.cos(a) * d, y: chest.y + Math.sin(a) * d, duration: 320, ease: 'Cubic.out' });
+            this.tweens.add({ targets: c, x: this.coinIcon.x, y: this.coinIcon.y, scale: 0.55, delay: 380 + i * 30, duration: 340, ease: 'Cubic.in',
+              onComplete: () => { c.destroy(); this.coinCount++; this.coinText.setText(String(this.coinCount)); this.placeCoinIcon(); Sfx.coin(i); } });
+          }
+        });
       } });
-    this.tweens.add({ targets: box, alpha: 0, y: -24, delay: 2000, duration: 260, onComplete: () => box.destroy() });
+    this.tweens.add({ targets: box, alpha: 0, y: -24, delay: zoneEnd ? 2900 : 2000, duration: 260, onComplete: () => box.destroy() });
   }
 
   // ---------- tutorial sin textos: una mano toca el botón (táctil) o la tecla aparece sobre el tanuki (teclado) ----------
@@ -907,7 +1010,7 @@ class Game extends Phaser.Scene {
     if (this.hint) { const old = this.hint; this.tweens.killTweensOf(old.keys); this.tweens.add({ targets: old.box, alpha: 0, duration: 150, onComplete: () => old.box.destroy() }); this.hint = null; }
     if (!kind) return;
     const fast = kind === 'jump2', period = fast ? 170 : 620, acts = kind === 'idle' ? [] : kind === 'move' ? ['L', 'R'] : [kind === 'right' ? 'R' : kind === 'left' ? 'L' : 'U'];
-    const box = this.add.container(W / 2, 0).setScrollFactor(0).setDepth(130).setAlpha(0), keys = [];
+    const box = this.add.container(VIEW.w / 2, 0).setScrollFactor(0).setDepth(130).setAlpha(0), keys = [];
     let pw, ph;
     if (this.isTouch) {
       pw = 280; ph = 92;
@@ -952,9 +1055,10 @@ class Game extends Phaser.Scene {
     const h = this.hint; if (!h) return;
     const a = this.areas[this.areaIdx], cam = this.cameras.main;
     const top = a.y0 - cam.scrollY, bot = a.y1 - cam.scrollY;
-    const gaps = [[136, top - 8], [bot + 8, this.isTouch ? 770 : 950]].map(([g0, g1]) => ({ g0, g1, h: g1 - g0 })).sort((x, y) => y.h - x.h);
+    const lowEnd = this.isTouch && !VIEW.land ? this.slider.y - 50 : VIEW.h - 10;
+    const gaps = [[136, top - 8], [bot + 8, lowEnd]].map(([g0, g1]) => ({ g0, g1, h: g1 - g0 })).sort((x, y) => y.h - x.h);
     const g = gaps[0], sc = Phaser.Math.Clamp((g.h - 8) / h.ph, 0.55, 1);
-    h.box.setPosition(W / 2, (g.g0 + g.g1) / 2).setScale(sc);
+    h.box.setPosition(VIEW.w / 2, (g.g0 + g.g1) / 2).setScale(sc);
   }
 
   // ---------- update ----------
@@ -966,8 +1070,10 @@ class Game extends Phaser.Scene {
       if (time > this.wonAt + 900 && (k.SPACE.isDown || k.UP.isDown || this.input.activePointer.isDown)) this.scene.restart();
       return;
     }
+    this.updateTerrain(false);
     if (time < this.hsUntil || this.transit) return;
-    if (this.riding) { this.updateRide(time); return; }
+    if (this.riding) { this.updateRide(time); this.drawProgress(); return; }
+    if (this.rooms.indexOf(this.areaIdx) >= 0) this.lastRoom = this.areaIdx;
     if (this.physics.world.isPaused) this.physics.world.resume();
     const dt = Math.min(delta, 50) / 1000, ms = dt * 1000;
 
@@ -983,6 +1089,7 @@ class Game extends Phaser.Scene {
     this.updateBreakers(ms);
     this.moverList.forEach(m => { if (m.x <= m.minX && m.body.velocity.x < 0) m.setVelocityX(m.spd); else if (m.x >= m.maxX && m.body.velocity.x > 0) m.setVelocityX(-m.spd); });
     this.updateEnemies(dt, time);
+    this.updateHazards();
     this.updateBullets(ms);
     this.updateCoins(dt, time);
     this.updateRewards(time);
@@ -990,6 +1097,7 @@ class Game extends Phaser.Scene {
     this.updateCamera(dt);
     this.drawHearts();
     this.drawProgress();
+    this.placeCoinIcon();
     this.updateTutorial(time);
     this.players.forEach(p => { p.ground = null; });
     this.stars.forEach(st => {
@@ -1048,8 +1156,16 @@ class Game extends Phaser.Scene {
       p.face = dir;
     } else if (p.knock <= 0) vx = approach(vx, 0, (grounded ? C.DEC_G : C.DEC_A) * dt);
 
+    // gelatina: al pisarla te lanza muy alto (no depende de tocar saltar)
+    if (p.spring && grounded) {
+      const sp = p.spring; p.spring = null;
+      vy = -C.SPRING_V; p.coy = 0; p.buf = 0; p.cut = false; p.puff = false; p.svx -= 10; p.svy += 14; p.jumpN = (p.jumpN || 0) + 1;
+      Sfx.boing(); this.fxPuff.explode(8, s.x, b.bottom); this.ring(s.x, b.bottom, 0xff9ab5, 1.6);
+      this.tweens.killTweensOf(sp); sp.setScale(1.12, 0.7); sp.y = sp.homeY + 5;
+      this.tweens.add({ targets: sp, scaleX: 1, scaleY: 1, y: sp.homeY, duration: 380, ease: 'Elastic.out' });
+    } else p.spring = null;
     // salto e inflado (máx. 3 impulsos en el aire, cada uno más corto)
-    if (p.buf > 0 && p.coy > 0) {
+    if (p.buf > 0 && p.coy > 0 && vy > -C.SPRING_V + 50) {
       vy = -C.JUMP_V; p.buf = 0; p.coy = 0; p.cut = true; p.puff = false;
       p.svx -= 7; p.svy += 9;
       Sfx.jump(); this.fxDust.explode(6, s.x, b.bottom - 2); p.jumpN = (p.jumpN || 0) + 1;
@@ -1133,7 +1249,8 @@ class Game extends Phaser.Scene {
     let best = null, bd = C.SHOOT_RANGE;
     for (const e of this.enemies.getChildren()) {
       if (!e.active || (e.kind === 'boss' && !e.active2) || Math.abs(e.y - p.s.y) > C.SHOOT_RANGE) continue;
-      if (!e.seenAt || this.time.now - e.seenAt < C.SEE_DELAY) continue; // primero se ve al enemigo, luego se le dispara
+      const see = this.rooms.indexOf(e.area) === 0 ? C.FIRST_SEE : C.SEE_DELAY;
+      if (!e.seenAt || this.time.now - e.seenAt < see) continue; // primero se ve al enemigo, luego se le dispara
       const d = Phaser.Math.Distance.Between(p.s.x, p.s.y, e.x, e.y);
       if (d < bd && !this.blocked(p.s.x, p.s.y + 6, e.x, e.y)) { bd = d; best = e; }
     }
@@ -1207,7 +1324,8 @@ class Game extends Phaser.Scene {
   }
   killBoss(e) {
     const x = e.x, y = e.y;
-    e.destroy(); this.bossBar.clear(); this.boss = null;
+    e.bar.destroy(); e.destroy(); this.bosses = this.bosses.filter(b => b !== e);
+    this.hazards.getChildren().slice().forEach(h => this.popCrumb(h));
     this.hitstop(160);
     this.time.delayedCall(170, () => {
       this.cameras.main.shake(350, 0.012); Sfx.boom();
@@ -1249,6 +1367,7 @@ class Game extends Phaser.Scene {
       if (close && d.t > 0) { g.lineStyle(9, 0xffcf3a, 1); g.beginPath(); g.arc(d.x, d.y - 112, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, d.t / C.DOOR_TIME)); g.strokePath(); }
       if (d.t >= C.DOOR_TIME && d.target) {
         d.t = 0; g.clear(); d.btn.setVisible(false); Sfx.door(); const to = d.target;
+        if (d.final) { const pos = this.rooms.indexOf(this.areaIdx); if (pos >= 0) Poki.measure('level', pos + 1, 'complete'); }
         this.teleport(to.x + (to.x < W / 2 ? 50 : -50), to.y - 24, to.area, true);
       }
     });
@@ -1302,11 +1421,21 @@ class Game extends Phaser.Scene {
       if (e.area !== this.areaIdx) return; // los enemigos de otras salas esperan quietos hasta que llegues
       e.kx = approach(e.kx, 0, 60 * dt);
       if (e.kind === 'walker') {
-        e.bx += e.dir * e.speed * dt;
+        // el saltarín camina y cada tanto da un salto alto (se agacha antes para avisar); en el aire avanza más rápido
+        let air = 0;
+        if (e.hopper) {
+          e.hopT += dt * 1000;
+          const k = (e.hopT - (C.HOP_EVERY - C.HOP_T)) / C.HOP_T;
+          if (k >= 1) { e.hopT = 0; e.setScale(1.25, 0.8); this.tweens.add({ targets: e, scaleX: 1, scaleY: 1, duration: 160, ease: 'Back.out' }); this.fxDust.explode(4, e.x, e.by + 16); }
+          else if (k > 0) { if (!e.hopped) { e.hopped = true; Sfx.hop(); e.setScale(0.85, 1.2); } air = 4 * k * (1 - k); }
+          else { e.hopped = false; if (!this.tweens.isTweening(e)) e.setScale(k > -0.58 ? 1.12 : 1, k > -0.58 ? 0.86 : 1); } // se agacha antes de saltar
+        }
+        e.bx += e.dir * e.speed * (air > 0 ? 1.6 : e.hopper && e.hopT > C.HOP_EVERY - C.HOP_T - 300 ? 0 : 1) * dt; // quieto mientras se agacha
         if (e.bx < e.minX) { e.bx = e.minX; e.dir = 1; } else if (e.bx > e.maxX) { e.bx = e.maxX; e.dir = -1; }
-        e.x = e.bx + e.kx;
-        e.setFlipX(e.dir > 0); e.rotation = Math.sin(t * 10 + e.minX) * 0.07;
-        if (!e.isTinted) e.setTexture(Math.floor(t * 8 + e.minX) % 2 ? 'walker2' : 'walker');
+        e.x = e.bx + e.kx; if (e.hopper) e.y = e.by - air * C.HOP_H;
+        e.setFlipX(e.dir > 0); e.rotation = air > 0 ? -e.dir * 0.25 * (1 - air) : Math.sin(t * 10 + e.minX) * 0.07;
+        const tk = e.hopper ? 'hopper' : 'walker';
+        if (!e.isTinted) e.setTexture(Math.floor(t * 8 + e.minX) % 2 ? tk + '2' : tk);
       } else if (e.kind === 'flyer') {
         const nx = e.bx + Math.sin(t * 1.4 + e.ph) * e.amp;
         e.setFlipX(nx > e.x - e.kx); e.x = nx + e.kx; e.y = e.by + Math.sin(t * 3 + e.ph) * 8;
@@ -1325,9 +1454,25 @@ class Game extends Phaser.Scene {
       return;
     }
     if (e.state === 'hover') {
-      e.hx += e.vx * dt; if (e.hx < 100) { e.hx = 100; e.vx = 120; } else if (e.hx > W - 100) { e.hx = W - 100; e.vx = -120; }
+      const sp = Math.abs(e.vx);
+      e.hx += e.vx * dt; if (e.hx < 100) { e.hx = 100; e.vx = sp; } else if (e.hx > W - 100) { e.hx = W - 100; e.vx = -sp; }
       e.x = e.hx + e.kx; e.y = e.hy + Math.sin(t * 3) * 10;
-      e.timer -= ms; if (e.timer <= 0) { e.state = 'warn'; e.timer = 550; }
+      e.timer -= ms;
+      if (e.timer <= 0) {
+        e.attacks++;
+        // la rata furiosa alterna: picada, lluvia de cereal, picada…
+        if (e.angry && e.attacks % 2 === 0) { e.state = 'shake'; e.timer = 600; }
+        else { e.state = 'warn'; e.timer = 550; }
+      }
+    } else if (e.state === 'shake') {
+      e.x = e.hx + (Math.random() - 0.5) * 10; e.timer -= ms;
+      e.rotation = Math.sin(t * 40) * 0.12;
+      if (e.timer <= 0) {
+        e.rotation = 0; Sfx.roar(); this.cameras.main.shake(200, 0.006);
+        // lluvia: 5 aros de cereal en abanico que caen; dejan huecos para esquivar
+        for (let i = 0; i < 5; i++) this.time.delayedCall(i * 140, () => { if (e.active) this.dropCrumb(e.x, e.y + 20, (i - 2) * 95 + (Math.random() - 0.5) * 30, e.floorY); });
+        e.state = 'hover'; e.timer = 2000;
+      }
     } else if (e.state === 'warn') {
       e.x = e.hx + (Math.random() - 0.5) * 8; e.timer -= ms;
       e.setTint(Math.floor(t * 20) % 2 ? 0xff6666 : 0xffffff);
@@ -1350,11 +1495,20 @@ class Game extends Phaser.Scene {
       e.hx = e.x; e.y = approach(e.y, e.hy, 260 * dt);
       if (Math.abs(e.y - e.hy) < 2) { e.state = 'hover'; e.timer = 2400; }
     }
-    const g = this.bossBar; g.clear();
+    const g = e.bar; g.clear();
     g.fillStyle(INK, 0.8); g.fillRoundedRect(e.x - 50, e.y - 66, 100, 12, 5);
     g.fillStyle(0xff5c8a); g.fillRoundedRect(e.x - 48, e.y - 64, 96 * e.hp / e.maxHp, 8, 4);
   }
 
+  dropCrumb(x, y, vx, floorY) {
+    const h = this.hazards.create(x, y, 'crumb').setDepth(9);
+    h.body.setSize(18, 18).setOffset(3, 3); h.body.setGravityY(900 - C.GRAV);
+    h.setVelocity(vx, -380); h.floorY = floorY; h.spin = (Math.random() - 0.5) * 0.4;
+  }
+  popCrumb(h) { if (!h.active) return; this.fxGold.explode(6, h.x, h.y); h.destroy(); }
+  updateHazards() {
+    this.hazards.getChildren().slice().forEach(h => { h.rotation += h.spin; if (h.y > h.floorY - 10) { this.fxDust.explode(5, h.x, h.floorY - 4); this.popCrumb(h); } });
+  }
   updateBreakers(ms) {
     for (const s of this.breakers) {
       if (s.broken) continue;
@@ -1379,7 +1533,7 @@ class Game extends Phaser.Scene {
   }
 
   updateCoins(dt, time) {
-    const cam = this.cameras.main, top = cam.scrollY - 120, bot = cam.scrollY + C.H + 120;
+    const cam = this.cameras.main, top = cam.scrollY - 120, bot = cam.scrollY + VIEW.h + 120;
     const alive = this.players.filter(p => !p.dead);
     for (const c of this.coins) {
       if (!c.alive || c.y < top || c.y > bot) continue;
@@ -1402,16 +1556,16 @@ class Game extends Phaser.Scene {
     this.fxGold.explode(5, c.x, c.y);
     this.chain = time - this.lastCoinT < 600 ? this.chain + 1 : 0; this.lastCoinT = time;
     Sfx.coin(this.chain);
-    this.coinCount++; this.coinText.setText(String(this.coinCount));
+    this.coinCount++; this.coinText.setText(String(this.coinCount)); this.placeCoinIcon();
     this.tweens.killTweensOf([this.coinText, this.coinIcon]); this.coinText.setScale(1.3); this.coinIcon.setScale(1.2);
     this.tweens.add({ targets: this.coinText, scale: 1, duration: 160, ease: 'Back.out' });
     this.tweens.add({ targets: this.coinIcon, scale: 0.95, duration: 160, ease: 'Back.out' });
   }
 
   camTarget(y, rising) {
-    const a = this.areas[this.areaIdx], h = a.y1 - a.y0;
-    if (h <= C.H) return a.y0 + h / 2 - C.H / 2;
-    return Phaser.Math.Clamp(y - C.H * (rising ? 0.64 : 0.58), a.y0 - 150, a.y1 + 240 - C.H);
+    const a = this.areas[this.areaIdx], h = a.y1 - a.y0, VH = VIEW.h;
+    if (h <= VH - 40) return a.y0 + h / 2 - VH / 2;
+    return Phaser.Math.Clamp(y - VH * (rising ? 0.64 : 0.58), a.y0 - 150 * VH / 960, a.y1 + 240 * VH / 960 - VH);
   }
   updateCamera(dt) {
     const cam = this.cameras.main, alive = this.players.filter(p => !p.dead);
@@ -1419,7 +1573,7 @@ class Game extends Phaser.Scene {
     const lead = alive.reduce((a, b) => (b.s.y < a.s.y ? b : a));
     const target = this.camTarget(lead.s.y, lead.s.body.velocity.y < -200);
     cam.scrollY += (target - cam.scrollY) * (1 - Math.exp(-6 * dt));
-    if (this.players.length > 1) alive.forEach(p => { if (p !== lead && p.s.y > cam.scrollY + C.H + 40) { p.s.body.reset(lead.s.x, lead.s.y - 10); p.lastBottom = null; p.inv = C.INVULN; this.showBubble(p); } });
+    if (this.players.length > 1) alive.forEach(p => { if (p !== lead && p.s.y > cam.scrollY + VIEW.h + 40) { p.s.body.reset(lead.s.x, lead.s.y - 10); p.lastBottom = null; p.inv = C.INVULN; this.showBubble(p); } });
   }
 
   // ---------- daño con corazones ----------
@@ -1439,6 +1593,7 @@ class Game extends Phaser.Scene {
     this.tweens.add({ targets: cr, angle: { from: -8, to: 0 }, duration: 120 });
     if (cr.hp > 0) { Sfx.hit(); return; }
     cr.body.enable = false; Sfx.crate(); this.fxChunk.explode(12, cr.x, cr.y); this.ring(cr.x, cr.y, 0xffcf3a, 1.6);
+    this.cameras.main.shake(70, 0.004); this.dropCoins(cr.x, cr.y, 2, 0.8);
     this.tweens.add({ targets: cr, scale: 1.4, alpha: 0, duration: 140, onComplete: () => cr.setVisible(false) });
     this.crates = this.crates.filter(c => c !== cr);
   }
@@ -1447,11 +1602,11 @@ class Game extends Phaser.Scene {
   startChase() {
     const ch = this.chase; ch.on = true; ch.cp = { x: this.chaseStart.x + 50, y: this.chaseStart.y - 29 };
     ch.y = this.chaseStart.y + C.MON_START; ch.wake = this.time.now + 1300; ch.roared = false;
-    [ch.img, ch.body].forEach(o => o.setVisible(true)); ch.eyes.forEach(e => { e.e.setVisible(true); e.p.setVisible(true); });
+    [ch.img, ch.body, ...this.blades].forEach(o => o.setVisible(true)); ch.eyes.forEach(e => { e.e.setVisible(true); e.p.setVisible(true); });
   }
   stopChase() {
     const ch = this.chase; ch.on = false;
-    [ch.img, ch.body].forEach(o => o.setVisible(false)); ch.eyes.forEach(e => { e.e.setVisible(false); e.p.setVisible(false); });
+    [ch.img, ch.body, ...this.blades].forEach(o => o.setVisible(false)); ch.eyes.forEach(e => { e.e.setVisible(false); e.p.setVisible(false); });
   }
   updateChase(dt, time) {
     const ch = this.chase; if (!ch.on) return;
@@ -1468,6 +1623,7 @@ class Game extends Phaser.Scene {
     }
     const top = ch.y - 40;
     ch.img.y = top + Math.sin(time / 180) * 4; ch.body.y = top + 190;
+    this.blades.forEach((b, i) => { b.setPosition(b.x, top + 26 + Math.sin(time / 120 + i) * 3); b.scaleY = Math.cos(time / 45 + i * 1.3); });
     const lead = alive[0];
     ch.eyes.forEach(e => {
       e.e.setPosition(e.x, top + 120); const a = lead ? Math.atan2(lead.s.y - (top + 120), lead.s.x - e.x) : -Math.PI / 2;
@@ -1538,7 +1694,9 @@ class Game extends Phaser.Scene {
     this.time.delayedCall(380, () => Sfx.whoosh());
     const pos = this.rooms.indexOf(st.area);
     if (pos >= 0) Poki.measure('level', pos + 1, 'complete');
-    if (st.target && st.target.area !== st.area && pos >= 0) this.time.delayedCall(400, () => this.showRoomProgress(pos + 1));
+    const z = this.zoneOf(st.area), zr = this.zoneRooms(z), zi = zr.indexOf(st.area), zoneEnd = zi === zr.length - 1 && st.target && this.zoneOf(st.target.area) !== z;
+    if (zoneEnd) Poki.measure('world', z + 1, 'complete');
+    if (st.target && st.target.area !== st.area && zi >= 0) this.time.delayedCall(400, () => this.showRoomProgress(zi + 1, zr.length, zoneEnd));
   }
   // posición del tanuki dentro de la cúpula
   seatRider(p, i, n, x, y, k, time) {
@@ -1568,7 +1726,7 @@ class Game extends Phaser.Scene {
       st.dome.setPosition(x, y - 22).setRotation(ufo.rotation);
       R.riders.forEach((p, i) => this.seatRider(p, i, n, x, seatY(y), 1, time));
       if (time - R.lastTrail > 30) { R.lastTrail = time; this.fx[Math.floor(time / 30) % 4].explode(2, x, y + 26); }
-      cam.scrollY += (Phaser.Math.Clamp(y - C.H * 0.5, -2000, this.LH) - cam.scrollY) * 0.18;
+      cam.scrollY += (Phaser.Math.Clamp(y - VIEW.h * 0.5, -2000, this.LH) - cam.scrollY) * 0.18;
       if (t < 1) return;
       if (!st.target) { this.riding = null; ufo.setVisible(false); st.dome.setVisible(false); this.win(); return; }
       this.areaIdx = st.target.area; cam.scrollY = this.camTarget(st.target.y, false);
@@ -1598,30 +1756,31 @@ class Game extends Phaser.Scene {
   win() {
     if (this.won) return;
     this.won = true; this.wonAt = this.time.now; this.worldDone = true; this.setHint(null);
-    Poki.measure('world', 1, 'complete'); Poki.stop();
-    this.physics.pause(); Sfx.win();
-    const H = C.H, D = 200, cx = W / 2, cy = H / 2 + 20;
+    if (this.chaseIdx >= 0) Poki.measure('level', this.rooms.indexOf(this.chaseIdx) + 1, 'complete');
+    Poki.measure('world', this.zoneOf(this.chaseIdx >= 0 ? this.chaseIdx : this.areaIdx) + 1, 'complete'); Poki.stop();
+    this.physics.pause(); Sfx.win(); this.stopChase();
+    const H = VIEW.h, VW = VIEW.w, k = H / 960, D = 200, cx = VW / 2, cy = H / 2 + 20 * k;
     this.players.forEach(p => { p.v.setVisible(false); p.hat.setVisible(false); p.gun.setVisible(false); if (p.bubble) p.bubble.setVisible(false); });
-    this.add.text(W / 2, cy - 302, '100%', { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: '48px', fontStyle: '900', color: '#ffffff', stroke: '#1d1b26', strokeThickness: 9 }).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
+    this.add.text(cx, cy - 302 * k, '100%', { fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: '48px', fontStyle: '900', color: '#ffffff', stroke: '#1d1b26', strokeThickness: 9 }).setOrigin(0.5).setScrollFactor(0).setDepth(D + 2);
     this.drawProgress();
-    const dim = this.add.rectangle(W / 2, H / 2, W, H, INK, 1).setScrollFactor(0).setDepth(D).setAlpha(0);
+    const dim = this.add.rectangle(VW / 2, H / 2, VW, H, INK, 1).setScrollFactor(0).setDepth(D).setAlpha(0);
     this.tweens.add({ targets: dim, alpha: 0.6, duration: 300 });
-    const g = this.add.graphics().setScrollFactor(0).setDepth(D + 1), bw = 380, bx = W / 2 - bw / 2, by = cy - 250;
+    const g = this.add.graphics().setScrollFactor(0).setDepth(D + 1), bw = 380, bx = cx - bw / 2, by = cy - 250 * k;
     g.fillStyle(INK, 0.8); g.fillRoundedRect(bx - 6, by - 20, bw + 12, 40, 20);
     g.fillStyle(0xffcc3d); g.fillRoundedRect(bx, by - 14, bw, 28, 14); g.fillStyle(0xffffff, 0.45); g.fillRoundedRect(bx + 8, by - 10, bw - 16, 7, 4);
     g.setAlpha(0); this.tweens.add({ targets: g, alpha: 1, duration: 250 });
     const chest = this.add.image(cx, cy, 'chest').setScrollFactor(0).setDepth(D + 2).setScale(0);
-    this.tweens.add({ targets: chest, scale: 2.6, duration: 420, ease: 'Back.out' });
+    this.tweens.add({ targets: chest, scale: 2.6 * k, duration: 420, ease: 'Back.out' });
     this.tweens.add({ targets: chest, angle: { from: -7, to: 7 }, duration: 70, yoyo: true, repeat: 5, delay: 520 });
     // el tanuki sigue animado al lado del cofre
-    const tk = this.add.image(cx - 150, cy + 60, 'p1').setOrigin(0.5, 1).setScrollFactor(0).setDepth(D + 2).setScale(1.5);
-    const hat = this.add.image(tk.x, tk.y - 70, 'kasa').setScrollFactor(0).setDepth(D + 3).setScale(1.5);
+    const tk = this.add.image(cx - 150 * k, cy + 60 * k, 'p1').setOrigin(0.5, 1).setScrollFactor(0).setDepth(D + 2).setScale(1.5 * k);
+    const hat = this.add.image(tk.x, tk.y - 70 * k, 'kasa').setScrollFactor(0).setDepth(D + 3).setScale(1.5 * k);
     this.tweens.add({ targets: [tk, hat], y: '-=60', duration: 260, yoyo: true, repeat: -1, ease: 'Quad.out', repeatDelay: 60 });
-    this.tweens.add({ targets: tk, scaleX: { from: 1.7, to: 1.4 }, scaleY: { from: 1.3, to: 1.6 }, duration: 260, yoyo: true, repeat: -1, repeatDelay: 60 });
+    this.tweens.add({ targets: tk, scaleX: { from: 1.7 * k, to: 1.4 * k }, scaleY: { from: 1.3 * k, to: 1.6 * k }, duration: 260, yoyo: true, repeat: -1, repeatDelay: 60 });
     this.time.delayedCall(1450, () => {
       chest.setTexture('chestOpen').setAngle(0); Sfx.open(); Sfx.boom();
       this.cameras.main.flash(200, 255, 240, 200); this.cameras.main.shake(260, 0.01);
-      this.tweens.add({ targets: chest, scaleX: { from: 3.2, to: 2.6 }, scaleY: { from: 2.1, to: 2.6 }, duration: 380, ease: 'Back.out' });
+      this.tweens.add({ targets: chest, scaleX: { from: 3.2 * k, to: 2.6 * k }, scaleY: { from: 2.1 * k, to: 2.6 * k }, duration: 380, ease: 'Back.out' });
       const ring = this.add.image(cx, cy, 'ring').setScrollFactor(0).setDepth(D + 1).setTint(0xffcc3d).setScale(0.5);
       this.tweens.add({ targets: ring, scale: 9, alpha: 0, duration: 520, ease: 'Cubic.out', onComplete: () => ring.destroy() });
       for (let i = 0; i < 30; i++) {
@@ -1629,7 +1788,7 @@ class Game extends Phaser.Scene {
         const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, d = 120 + Math.random() * 180;
         this.tweens.add({ targets: c, x: cx + Math.cos(a) * d, y: cy - 30 + Math.sin(a) * d, duration: 380, ease: 'Cubic.out' });
         this.tweens.add({ targets: c, x: this.coinIcon.x, y: this.coinIcon.y, scale: 0.6, delay: 450 + i * 28, duration: 360, ease: 'Cubic.in',
-          onComplete: () => { c.destroy(); this.coinCount++; this.coinText.setText(String(this.coinCount)); Sfx.coin(i); this.coinIcon.setScale(1.25); this.tweens.add({ targets: this.coinIcon, scale: 0.95, duration: 120 }); } });
+          onComplete: () => { c.destroy(); this.coinCount++; this.coinText.setText(String(this.coinCount)); this.placeCoinIcon(); Sfx.coin(i); this.coinIcon.setScale(1.25); this.tweens.add({ targets: this.coinIcon, scale: 0.95, duration: 120 }); } });
       }
     });
     // el juego no se detiene: sigue al próximo mundo (por ahora, el mismo otra vez)
@@ -1644,15 +1803,17 @@ const ED_ICONS = {
   '#': ['ed_rock', 1], '=': ['ed_one', 1], 'b': ['ed_brk', 1], 'X': ['crate', 1], 'M': ['ed_mov', 1], '^': ['spike', 1], 'v': ['spike', 1, null, true],
   'o': ['coin', 0.68], 'w': ['walker', 0.68], 'f': ['flyer', 0.6], 'S': ['switch', 1], 'H': ['ed_gateH', 1], 'K': ['boss', 0.28], 'G': ['ed_gateG', 1],
   'D': ['door', 0.46], 'E': ['door', 0.46, 0x8fe08f], 'R': ['gem', 0.55], 'P': ['p1', 0.52], 'F': ['doorF', 0.46], 'Q': ['p1', 0.52, 0xff8f8f],
-  'C': ['ed_flag', 1], '*': ['ufo', 0.4], '+': ['ufo', 0.4, 0x9a9aa8], 'W': ['ed_land', 1], '.': ['ed_erase', 1], 'hand': ['ed_hand', 1]
+  'C': ['ed_flag', 1], '*': ['ufo', 0.4], '+': ['ufo', 0.4, 0x9a9aa8], 'W': ['ed_land', 1], '.': ['ed_erase', 1], 'hand': ['ed_hand', 1],
+  'J': ['ed_spring', 1], 'h': ['hopper', 0.68]
 };
-const ED_PALETTE = ['hand', '.', '#', '=', 'b', 'X', 'M', '^', 'v', 'o', 'w', 'f', 'S', 'H', 'K', 'G', 'D', 'E', 'R', 'P', 'W', '*', '+', 'F', 'Q', 'C'];
-const ED_UNIQUE = 'PQFK';
+const ED_PALETTE = ['hand', '.', '#', '=', 'b', 'J', 'X', 'M', '^', 'v', 'o', 'w', 'h', 'f', 'S', 'H', 'K', 'G', 'D', 'E', 'R', 'P', 'W', '*', '+', 'F', 'Q', 'C'];
+const ED_UNIQUE = 'PQF'; // el jefe (K) va uno por zona
 const ED_TOP = 56, ED_BOT = 860;
 
 class Editor extends Phaser.Scene {
   constructor() { super('ed'); }
   create(data) {
+    applyView(this);
     this.gfx = this.make.graphics({ x: 0, y: 0, add: false });
     if (!this.textures.exists('ed_edit')) Game.prototype.makeTextures.call(this);
     this.cameras.main.setBackgroundColor(0x2b2838);
@@ -1674,8 +1835,8 @@ class Editor extends Phaser.Scene {
     // paleta
     this.add.rectangle(W / 2, (ED_BOT + C.H) / 2, W, C.H - ED_BOT, 0x1d1b26).setDepth(30);
     this.palCells = ED_PALETTE.map((ch, i) => {
-      const x = 20.77 + (i % 13) * 41.54, y = ED_BOT + 26 + Math.floor(i / 13) * 48;
-      const cell = this.add.rectangle(x, y, 39, 42, 0xffffff, 0.92).setDepth(31).setStrokeStyle(3, 0xffcf3a, 0).setInteractive({ useHandCursor: true });
+      const x = 19.3 + (i % 14) * 38.57, y = ED_BOT + 26 + Math.floor(i / 14) * 48;
+      const cell = this.add.rectangle(x, y, 36, 42, 0xffffff, 0.92).setDepth(31).setStrokeStyle(3, 0xffcf3a, 0).setInteractive({ useHandCursor: true });
       const [k, sc, tint, flip] = ED_ICONS[ch];
       const im = this.add.image(x, y, k).setDepth(32).setScale(Math.min(sc, 32 / Math.max(this.textures.get(k).getSourceImage().width, 1)) * (ch === 'K' ? 1 : 1));
       if (tint) im.setTint(tint); if (flip) im.setFlipY(true);
@@ -1739,12 +1900,12 @@ class Editor extends Phaser.Scene {
   }
   // ¿se puede llegar a la meta con el tamaño real del personaje? (las estrellas llevan a su punto de llegada)
   reach(fromCh, toCh) {
-    const g = LEVEL.grid, solid = ch => '#Sb'.includes(ch), A = LEVEL.areas;
+    const g = LEVEL.grid, solid = ch => '#SbJ'.includes(ch), A = LEVEL.areas;
     const areaOf = r => A.findIndex(a => r >= a.r0 && r < a.r1);
     const ok = (r, c) => { const ai = areaOf(r); return ai >= 0 && areaOf(r + 1) === ai && c >= 0 && c + 1 < 18 && !solid(g[r][c]) && !solid(g[r][c + 1]) && !solid(g[r + 1][c]) && !solid(g[r + 1][c + 1]); };
     const all = ch => { const out = []; g.forEach((row, r) => { for (let c = 0; c < 18; c++) if (row[c] === ch) out.push([r, c]); }); return out; };
     const s = all(fromCh)[0], lands = all('W');
-    const lastStar = () => [...all('*'), ...all('+')].find(x => { const a = A[areaOf(x[0])]; return a && a.next == null && a.kind !== 'chase'; });
+    const lastStar = () => [...all('*'), ...all('+')].find(x => { const a = A[areaOf(x[0])]; return a && a.next == null && a.kind === 'room'; });
     const t = s && (toCh === 'END' ? (all('F')[0] || lastStar()) : (all(toCh).find(x => areaOf(x[0]) === areaOf(s[0])) || all(toCh)[0]));
     if (!s || !t) return { ok: false, bad: null };
     const starTarget = (r) => {
@@ -1864,9 +2025,27 @@ class Editor extends Phaser.Scene {
   }
 }
 
+// tamaño del juego según la pantalla (el editor siempre en vertical)
+function applyView(scene) {
+  const v = viewFor(window.innerWidth, window.innerHeight, scene && scene.sys.settings.key === 'ed');
+  Object.assign(VIEW, v);
+  const sm = scene.scale;
+  if (sm.width !== v.w || sm.height !== v.h) sm.setGameSize(v.w, v.h);
+  const cam = scene.cameras.main; cam.setSize(v.w, v.h); cam.scrollX = -(v.w - W) / 2;
+}
+Object.assign(VIEW, viewFor(window.innerWidth, window.innerHeight, false));
+window.addEventListener('resize', () => {
+  let game; try { game = GAME; } catch (e) { return; }
+  const g = game.scene.getScene('g'), ed = game.scene.getScene('ed');
+  const act = g && g.sys.isActive() ? g : ed && ed.sys.isActive() ? ed : null;
+  if (!act) return;
+  const v = viewFor(window.innerWidth, window.innerHeight, act === ed);
+  if (v.w !== game.scale.width || v.h !== game.scale.height) game.scale.setGameSize(v.w, v.h);
+  else game.scale.refresh();
+});
 const GAME = new Phaser.Game({
   type: Phaser.AUTO, parent: 'game', backgroundColor: '#2b2838',
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: C.W, height: C.H },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: VIEW.w, height: VIEW.h },
   physics: { default: 'arcade', arcade: { gravity: { y: C.GRAV }, fixedStep: false, debug: false } },
   input: { activePointers: 3 },
   fps: { min: 30, target: 60 },

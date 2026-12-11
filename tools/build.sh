@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p build
 python3 - <<'PY'
-m = open('src/map.js').read().replace("if (typeof module !== 'undefined') module.exports = { WORLD1, SECTIONS, CHALLENGES, CHASE, assembleLevel };", '')
+import re; m = re.sub(r"^if \(typeof module.*$", '', open('src/map.js').read(), flags=re.M)
 g = open('src/game.js').read()
 head = open('src/head.html').read()
 open('build/index.html', 'w').write(head + '\n{\n' + m + '\n' + g + '\n}\n</script>\n</body>\n</html>\n')

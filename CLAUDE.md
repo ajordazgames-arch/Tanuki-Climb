@@ -1,4 +1,4 @@
-# Tanuki Climb — notas para seguir el proyecto
+# Kitchen Climb (antes Tanuki Climb) — notas para seguir el proyecto
 
 Juego de plataformas vertical en formato portrait para **Poki**, hecho en **Phaser 3.80.1** (código a mano, sin Construct). Lo diseña Anibal; Claude programa. Prototipo empezado en diciembre de 2026.
 
@@ -12,7 +12,7 @@ Juego de plataformas vertical en formato portrait para **Poki**, hecho en **Phas
   - slug: `8f5316ef-7545-41f7-82b9-8c40acdea037`
   - Se publica `build/index.html` con la herramienta de artifacts (`publish_files`, `as: index.html`, con `base_version` = versión viva; leerla con `get_artifact`).
   - Capacidades declaradas: `db` con regla `{path:"levels", read:"view", write:"admin"}` y `user`. No hace falta volver a declararlas.
-- **Nivel publicado (lo que Anibal edita en el editor):** documento `levels/world1` en la base de datos del artifact (`db_get` / `db_write` con el slug de arriba).
+- **Nivel publicado (lo que Anibal edita en el editor):** documento `levels/zonas` en la base de datos del artifact (`db_get` / `db_write` con el slug de arriba). Se crea la primera vez que él edita; mientras no exista, el juego usa el nivel de `src/map.js`. (`levels/world1` es el mundo viejo de 9 salas, queda de respaldo; localStorage pasó a `tanuki_level_v4`.)
   - **Esta es la fuente de verdad del nivel.** Anibal mueve cosas con el editor del juego y se guardan ahí.
   - `level/world1.json` en este repo es una copia. Antes de armar el zip de Poki, leer el documento de la nube y actualizar este archivo (y `src/map.js` si se quiere que el nivel por defecto coincida).
   - Si se cambia la estructura del mundo (agregar/quitar salas, mover inicios), hay que aplicar el cambio **sobre el nivel de la nube** (leer versión, modificar, `db_write` con `ifVersion`) sin pisar lo que él haya editado. Comparar sala por sala antes de escribir.
@@ -22,12 +22,13 @@ Juego de plataformas vertical en formato portrait para **Poki**, hecho en **Phas
 
 ```
 src/head.html        cabecera del HTML del link de prueba (Phaser desde cdnjs)
-src/map.js           salas del mundo 1 (ASCII) + assembleLevel()
+src/map.js           salas de las 3 zonas (ASCII), salas de reto, persecución + assembleLevel()
 src/game.js          todo el juego: escena Game, escena Editor, Sfx, Poki, nube
 level/world1.json    copia del nivel publicado (se usa en el build de Poki)
 tools/build.sh       arma build/index.html (para publicar) y build/test.html (para pruebas)
 tools/build_poki.sh  arma build/poki/ y build/tanuki-climb-poki.zip
 tools/tests/         pruebas con Playwright (headless, swiftshader) + validar_salas.js
+tools/ui/            medir_ui.py + revisar_ui.py (UI en 11 pantallas, hoja + fallos), fotos_salas.py (foto de cada sala)
 ```
 
 Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las pruebas y el build de Poki), `pip install playwright` y `playwright install chromium`.
@@ -37,8 +38,9 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 1. Editar `src/game.js` / `src/map.js`.
 2. `bash tools/build.sh` (revisa sintaxis).
 3. Probar solo lo que el cambio necesita (Anibal no quiere que se re-pruebe todo cada vez, pero sí que nada se rompa):
-   - `node tools/tests/validar_salas.js` — cada sala se puede completar (BFS con el tamaño del tanuki).
-   - `python3 tools/tests/mundo_completo.py` — recorre las 9 salas, gana, reinicia, editor en verde.
+   - `node tools/tests/validar_salas.js` — cada sala, reto y la persecución se pueden completar y no hay monedas inalcanzables (BFS con el tamaño del personaje).
+   - `python3 tools/tests/mundo_completo.py` — juego completo: 35 salas con la tostadora, las 4 puertas de reto, puerta final, persecución, gana; revisa eventos de Poki y editor en verde.
+   - `python3 tools/ui/medir_ui.py /tmp/ui N && python3 tools/ui/revisar_ui.py /tmp/ui` — UI en todas las pantallas en la sala N (mirar `hoja.png`).
    - `python3 tools/tests/oneway.py` — plataformas atravesables (0 caídas a través, CPU normal y lenta).
    - `python3 tools/tests/llegada_sin_caer.py` — 15 llegadas seguidas sin atravesar el piso.
    - `python3 tools/tests/tutorial.py`, `dedo_ufo.py`, `slider_tactil.py`, `poki_eventos.py` (este usa `build/poki_test`, correr antes `build_poki.sh`).
@@ -50,7 +52,7 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 - Si existe `window.TANUKI_LEVEL` el juego entra en modo Poki (`POKI_BUILD`): sin botón de editor, sin teclas de prueba 1–9/C, sin nube, el botón de reiniciar queda centrado.
 - **Sin anuncios** (ni commercialBreak ni rewardedBreak), por decisión de Anibal.
 - Eventos: `init` → `gameLoadingFinished` → `gameplayStart` en la **primera tecla o toque** (regla de Anibal: nunca al cargar) → `gameplayStop` al montarse en la tostadora y `gameplayStart` al aterrizar en la siguiente sala (durante el viaje las teclas no lo reactivan) → `gameplayStop` al completar el mundo.
-- Progreso: `measure('level', n, 'start')` al entrar a la sala n y `'complete'` al subir al UFO; `measure('world', 1, 'start'|'complete')` para ver cuántos terminan el juego. Todas las llamadas van en orden detrás de `init` (objeto `Poki` en game.js).
+- Progreso: `measure('level', n, 'start')` al entrar a la sala n (n seguido entre zonas, 1–36; las salas de reto no cuentan y volver de una no repite el evento) y `'complete'` al subir a la tostadora (la sala 35 al cruzar la puerta final, la 36 = persecución al ganar). `measure('world', z, 'start'|'complete')` por zona (1–3). Todas las llamadas van en orden detrás de `init` (objeto `Poki` en game.js).
 
 ## Diseño (decisiones de Anibal — respetarlas)
 
@@ -60,19 +62,25 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 - **Monedas** grandes (casi del tamaño del tanuki), muchas; las que salen de enemigos caen y rebotan.
 - **5 corazones**; al morir revive rápido cerca.
 - **Estructura (referencia Stickman Maze Run de Poki):** salas cortas, **un solo reto por sala**, una mecánica a la vez; la dificultad se mezcla desde la 3.ª–4.ª. El final de sala nunca detiene el juego (el tanuki sigue animado). Barra de puntos arriba hacia el cofre; al terminar cada sala, barra grande con porcentaje.
-- **Mundo 1 (9 salas):** 1 disparo (un enemigo) · 2 salto (uno o dos saltos) · 3 enemigos (fila de mariquitas) · 4 pozo de salto múltiple · 5 plataformas atravesables · 6 repisas con un enemigo cada una · 7 plataformas que se rompen · 8 interruptor que abre la reja · 9 mini-jefe → cofre.
-- Las plataformas móviles, pinchos, cajas, puertas de reto (premio enjaulado que se abre al vencer a todos) y la **persecución final** (monstruo que sube desde abajo, tipo jefe) quedaron para mundos siguientes (`SECTIONS`, `CHALLENGES`, `CHASE` en map.js, todavía no se arman).
+- **3 zonas, cada una con su jefe (11 dic, tras el Player Fit Test: el juego entero duraba 2 min y el test pide 3):** regla de Anibal estilo Kirby: cada 3 salas entra **un** elemento nuevo (se presenta seguro, se desarrolla, luego un giro) y después se mezcla; las zonas se alargan poco a poco; momentos que cambian la dinámica (puertas de reto).
+  - **Zona 1 (9 salas, tutorial):** 1 disparo · 2 salto · 3 enemigos · 4 pozo · 5 atravesables · 6 repisas (2, antes 3: duraba el triple y se iba el 22 %) · 7 rompibles · 8 interruptor · 9 jefe rata del cereal. Sala 1: el enemigo empieza dentro del alcance y se le dispara a los 0,3 s (`FIRST_SEE`); la tostadora sale pegada a la pared derecha.
+  - **Zona 2, la alacena (12):** bandejas móviles (`M`) · ratón con globo (`f`) · gelatina (`J`, rebota muy alto) · 2 de mezcla · jefe rata furiosa (bowl azul, alterna picada y lluvia de cereal).
+  - **Zona 3, la estufa (14 + persecución):** ratón saltarín (`h`) · cajas a disparos (`X`, sueltan monedas) · tenedores (`^`/`v`) · mezclas · gran subida · puerta final (`F`) → **licuadora** que sube desde abajo (jefe de la zona 3, nivel 36).
+  - **Puertas de reto (`D`→sala, `E` salida):** z2 s5 arena (ratones y globos, premio enjaulado), z2 s10 sala de monedas con gelatinas, z3 s3 arena de saltarines, z3 s11 cajas llenas de monedas.
+  - Barra de arriba por zona (puntos de las salas de la zona y el frasco); al cerrar la zona la barra grande llega a 100 % y el frasco se abre y suelta monedas, sin detener el juego. El final (frasco grande) es al ganar la persecución.
 - **UFO:** reemplazó a la estrella. Chibi. Te recoge solo si estás justo debajo y sin nada sólido en medio (la reja cerrada lo bloquea). Anibal duda de que salga en todas las salas (pierde impacto); está a prueba. Alternativa propuesta: salidas cortas entre salas y UFO cada 3–4.
 - **Inicio** de cada sala lejos de la pared (columna 2 de la sala).
 - **Tutorial sin textos** (regla general de sus juegos: nada de instrucciones escritas). Panel en el espacio vacío arriba o abajo de la sala, nunca dentro:
   - Computadora: teclas con disposición de teclado (↑ arriba, ← → abajo | W, A, D). Móvil: el slider y un dedo tocando.
   - Sala 1: todo en blanco mientras vive el enemigo; al vencerlo se pone amarilla **solo** la flecha hacia el UFO (→ y D). Un dedo apunta al UFO desde arriba con saltitos rítmicos.
   - Sala 2: tecla de salto amarilla; tras el primer salto, se presiona rápido (salto múltiple).
-- **Controles móvil:** slider abajo a la izquierda (x 150, y 820) para izquierda/derecha; tocar en cualquier otra parte salta (mantener = mantener salto). La franja de arriba (y < 100) no cuenta.
+- **Controles móvil:** slider abajo a la izquierda (x 150, y 820) para izquierda/derecha; tocar en cualquier otra parte salta (mantener = mantener salto). La franja de arriba (y < 100) no cuenta. La perilla mide al menos 44 px reales (en teléfonos chicos crece).
+- **Vista (11 dic):** en vertical, la columna de 540×960 como siempre. En horizontal (desktop de Poki, tablet, teléfono acostado) el juego llena la pantalla: se ven 720 de alto de diseño y a los lados siguen los gabinetes (`VIEW`, `viewFor`, `applyView`, `layoutUI`). HUD en las esquinas: corazones arriba a la izquierda; monedas y botones arriba a la derecha (botones ×1,25); slider ×1,4. El editor siempre en vertical. Antes, en desktop el juego era una franja de ~300 px.
+- **Terreno por partes:** se dibuja en bloques de 32 filas solo cerca de la cámara (`updateTerrain`/`drawChunk`); el nivel completo (≈1350 filas) no cabe entero en la GPU.
 - **Multijugador** solo en desktop, mismo teclado (P2 con WASD).
 - **Arte:** hecho con código, colores planos estilo Poki. **Paleta "menta"** (elegida entre menta, azul y roja): gabinetes menta con puertas y pomos (textura `cabTile` repetida con un TileSprite — no dibujarla con Graphics por todo el nivel, bajaba los FPS y el disparo dejaba de funcionar en las pruebas), sala de azulejos menta claro de 60 px, encimera crema entre salas, repisas sueltas con tope de encimera.
 - **Personajes y objetos:** banana amarilla en media luna con patitas (jugador 2: banana verde); al inflarse se pone redonda y se le abre la cáscara arriba. **Sin gorro por defecto** para que se vea el tallo; el gorro de chef (`hat_chef`, `hat_chef2`) queda para la tienda. Ratón gris (caminante), rata gorda de frente metida en un bowl de cereal con cuchara (mini-jefe; el bowl explica que flote), plataformas que se rompen = galletas, atravesables = tablas de madera, cofre = frasco de galletas.
-- Pendientes del concepto: ratón colgado de un globo (volador) y **licuadora** como monstruo de la persecución final (no aparecen en el mundo 1). Nombre nuevo del juego: pendiente.
+- Arte provisional hecho con código (a definir con Anibal): ratón con globo, ratón saltarín (café), gelatina rosada, bandejas azules, rata furiosa (bowl azul), licuadora (vaso con jugo rosado y aspas), tenedores (siguen siendo los pinchos rojos), cajas.
 - Este juego **no** lleva el "detalle raro" de sus otros juegos. Música: pendiente.
 
 ## Arquitectura de game.js (resumen)
@@ -107,5 +115,6 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 - Arte de monedas, pinchos, cajas, rejas e interruptor con el tema cocina.
 - Ratón con globo, licuadora, nombre nuevo. (Miniatura de Poki: solo la banana centrada y grande, sin enemigos — regla de Anibal.)
 - Música y sonidos.
-- Mundo 2+: plataformas móviles, pinchos, cajas, puertas de reto, persecución final.
+- Paleta propia por zona (hoy las 3 zonas usan la menta).
+- Medir el nuevo Player Fit Test por zona (eventos `world/1..3`).
 - Tienda de sombreros.
