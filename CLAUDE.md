@@ -54,7 +54,7 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 
 ## Diseño (decisiones de Anibal — respetarlas)
 
-- **Movimiento:** (11 dic) salto básico de ~180 px de alto (`JUMP_V` 930→837; antes ~220 px) y velocidad al 70 % (`RUN` 330→231). Salto fluido tipo Kirby, saltos en el aire **sin límite** (inflado/aleteo). El flote ayuda a navegar pero no es el gancho; al soltar el salto cae rápido. El terreno es lo que impide cruzar volando.
+- **Movimiento:** (11 dic) salto básico de ~180 px de alto con gravedad 2400 (`GRAV` 2000→2400, `JUMP_V` 930→919; antes ~220 px) y velocidad al 70 % (`RUN` 330→231). Salto fluido tipo Kirby, saltos en el aire **sin límite** (inflado/aleteo). El flote ayuda a navegar pero no es el gancho; al soltar el salto cae rápido. El terreno es lo que impide cruzar volando.
 - **Ritmo:** moverse por plataformas, saltar, disparar, avanzar. Fantasía de poder, pequeñas victorias. Nada difícil.
 - **Disparo automático** solo cuando el tanuki está quieto en el suelo y cerca de enemigos; el enemigo debe verse ~0,9 s en pantalla antes de recibir disparos (`SEE_DELAY`). Bolitas grandes de colores que rebotan y se esparcen y se desvanecen. Cada disparo sacude un poco la cámara.
 - **Monedas** grandes (casi del tamaño del tanuki), muchas; las que salen de enemigos caen y rebotan.
