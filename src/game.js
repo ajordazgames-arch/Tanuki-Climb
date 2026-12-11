@@ -3,7 +3,7 @@ const T = 30;
 const C = {
   W: 540, H: 960, GRAV: 2000,
   RUN: 231, ACC_G: 3200, ACC_A: 2300, DEC_G: 4800, DEC_A: 1600,
-  JUMP_V: 658, JUMP_CUT: 0.45, APEX_BAND: 140, APEX_GRAV: 0.5, FALL_GRAV: 1.7, MAX_FALL: 1150,
+  JUMP_V: 837, JUMP_CUT: 0.45, APEX_BAND: 140, APEX_GRAV: 0.5, FALL_GRAV: 1.7, MAX_FALL: 1150,
   COYOTE: 110, BUFFER: 140,
   // inflado: impulsos sin límite; el terreno es lo que impide cruzar el nivel volando
   FLAP_TAP: 430, FLAP_HOLD: 330, PUFF_GRAV: 750, PUFF_TAP_MIN: 90, PUFF_HOLD_EVERY: 200,
