@@ -71,8 +71,8 @@ const Sfx = (() => {
 // ===================== ESCENA =====================
 // ===================== DATOS DEL NIVEL (editables) =====================
 // ---- paleta "dentro del bambú": la sala es el hueco del tallo; la pared es el bambú, con nudos entre salas ----
-const PAL = { surface: 0x79c35a, fiber: 0x68b04c, node: 0x4f9440, nodeHi: 0xa7e07f, hole: 0xf4f1cf, holeBot: 0xe3ecb2, edge: 0x3f7f33, rim: 0xfdffe9,
-  oneway: [0x5aa54a, 0x93d871] };
+// ---- cocina: la pared son los gabinetes, el hueco es la pared de azulejos, entre salas va una encimera ----
+const PAL = { surface: 0x6cc4a8, node: 0x4a9c84, nodeHi: 0xfff6e0, hole: 0xe7f6ec, holeBot: 0xd3ecdc, grout: 0xbfe0cc, edge: 0x3e8a73, rim: 0xffffff, knob: 0xfff6e0, oneway: [0xc98a50, 0xeab47c] };
 const lerpColor = (a, b, k) => { const ar = a >> 16, ag = a >> 8 & 255, ab = a & 255, br = b >> 16, bgc = b >> 8 & 255, bb = b & 255; return (Math.round(ar + (br - ar) * k) << 16) | (Math.round(ag + (bgc - ag) * k) << 8) | Math.round(ab + (bb - ab) * k); };
 const LEVEL_KEY = 'tanuki_level_v3'; // v1 y v2 quedan guardados aparte por si hay que recuperarlos
 function defaultLevel() { const a = assembleLevel(); return { grid: a.grid.slice(), areas: a.areas.map(x => Object.assign({}, x)), secRanges: a.secRanges.map(x => Object.assign({}, x)) }; }
@@ -185,61 +185,78 @@ class Game extends Phaser.Scene {
   tex(key, w, h, draw) { const g = this.gfx; g.clear(); draw(g); g.generateTexture(key, w, h); }
   makeTextures() {
     if (this.textures.exists('p1')) return;
-    // tanuki provisional (el sombrero es una capa aparte, para poder cambiarlo en la tienda)
-    const tanuki = (key, fur, belly, mask) => this.tex(key, 60, 60, g => {
-      g.fillStyle(mask); g.fillCircle(14, 16, 8); g.fillCircle(46, 16, 8);
-      g.fillStyle(fur); g.fillEllipse(54, 44, 14, 20);
-      g.fillStyle(mask); g.fillRect(50, 40, 10, 4); g.fillRect(50, 48, 10, 4);
-      g.fillStyle(fur); g.fillEllipse(30, 35, 50, 46);
-      g.lineStyle(2, INK, 1); g.strokeEllipse(30, 35, 50, 46);
-      g.fillStyle(belly); g.fillEllipse(31, 44, 30, 24);
-      g.fillStyle(mask); g.fillEllipse(30, 29, 40, 12);
-      g.fillStyle(0xffffff); g.fillCircle(22, 29, 4); g.fillCircle(40, 29, 4);
-      g.fillStyle(INK); g.fillCircle(23, 29, 2); g.fillCircle(41, 29, 2);
-      g.fillStyle(belly); g.fillEllipse(32, 37, 12, 7); g.fillStyle(INK); g.fillEllipse(33, 35, 5, 3);
-      g.fillStyle(mask); g.fillEllipse(18, 57, 13, 7); g.fillEllipse(42, 57, 13, 7);
+    // banana (el gorro es una capa aparte, para poder cambiarlo en la tienda)
+    const V2 = (x, y) => new Phaser.Math.Vector2(x, y);
+    // media luna: el centro se curva hacia atrás y la punta de arriba se va hacia adelante
+    const bananaPts = (dx, top, bot, maxW, bend) => {
+      const L = [], Rr = [];
+      for (let i = 0; i <= 28; i++) {
+        const t = i / 28, y = bot + (top - bot) * t, x = 30 + dx - bend * Math.sin(Math.PI * t) + 5 * t * t, w = Math.max(1.8, maxW * Math.pow(Math.sin(Math.PI * (0.03 + t * 0.94)), 0.7));
+        L.push(V2(x - w, y)); Rr.push(V2(x + w, y));
+      }
+      return L.concat(Rr.reverse());
+    };
+    const banana = (key, peel, shade, tip) => this.tex(key, 60, 60, g => {
+      g.lineStyle(3, 0x5a3b22, 1); g.lineBetween(23, 46, 22, 55); g.lineBetween(33, 48, 34, 55);
+      g.fillStyle(0x5a3b22); g.fillEllipse(21, 56, 11, 7); g.fillEllipse(35, 56, 11, 7);
+      const pts = bananaPts(9, 4, 53, 12.5, 15);
+      g.fillStyle(shade); g.fillPoints(pts, true);
+      g.fillStyle(peel); g.fillPoints(bananaPts(6, 6, 51, 9.5, 15), true);
+      g.fillStyle(0xffffff, 0.45); g.fillPoints(bananaPts(0, 15, 43, 1.6, 13), true);
+      g.lineStyle(2, INK, 1); g.strokePoints(pts, true);
+      g.fillStyle(tip); g.fillRoundedRect(40, 0, 7, 8, 2); g.fillCircle(39.5, 52, 2.6);
+      g.fillStyle(0xffffff); g.fillCircle(21, 26, 4.8); g.fillCircle(32, 26, 4.8);
+      g.fillStyle(INK); g.fillCircle(22.2, 26.6, 2.8); g.fillCircle(33.2, 26.6, 2.8);
+      g.fillStyle(0xffffff); g.fillCircle(21.2, 25.2, 1.2); g.fillCircle(32.2, 25.2, 1.2);
+      g.fillStyle(0xff9f8a, 0.8); g.fillCircle(16, 33, 3.4); g.fillCircle(36, 33, 3.4);
+      g.lineStyle(2, INK, 1); g.beginPath(); g.arc(26.5, 32, 3, 0.2, Math.PI - 0.2, false); g.strokePath();
     });
-    // inflado: el tanuki infla la panza como un tambor
-    const tanukiPuff = (key, fur, belly, mask) => this.tex(key, 60, 60, g => {
-      g.fillStyle(mask); g.fillCircle(12, 12, 7); g.fillCircle(48, 12, 7);
-      g.fillStyle(fur); g.fillCircle(30, 32, 27);
-      g.lineStyle(2, INK, 1); g.strokeCircle(30, 32, 27);
-      g.fillStyle(belly); g.fillCircle(30, 40, 18);
-      g.lineStyle(2, mask, 0.4); g.strokeCircle(30, 40, 12);
-      g.fillStyle(mask); g.fillEllipse(30, 24, 40, 11);
-      g.lineStyle(2, 0xffffff, 1); g.lineBetween(18, 24, 24, 24); g.lineBetween(36, 24, 42, 24);
-      g.fillStyle(0xff9f8a, 0.85); g.fillCircle(12, 32, 5); g.fillCircle(48, 32, 5);
-      g.fillStyle(mask); g.fillEllipse(19, 57, 12, 6); g.fillEllipse(41, 57, 12, 6);
+    // inflado: la banana se pone redonda y se le abre la cáscara arriba, como hélice
+    const bananaPuff = (key, peel, shade, tip) => this.tex(key, 60, 60, g => {
+      g.fillStyle(peel); g.lineStyle(2, INK, 1);
+      [[-1, 11, 12], [1, 49, 12]].forEach(([d, x, y]) => { const f = [V2(30 + d * 3, 15), V2(x, y - 7), V2(x + d * 5, y + 1), V2(30 + d * 10, 19)]; g.fillPoints(f, true); g.strokePoints(f, true); });
+      g.fillStyle(0xf7f0d2); g.fillEllipse(30, 14, 14, 10); g.lineStyle(2, INK, 1); g.strokeEllipse(30, 14, 14, 10);
+      g.fillStyle(shade); g.fillEllipse(30, 35, 46, 44);
+      g.fillStyle(peel); g.fillEllipse(27, 34, 38, 40);
+      g.lineStyle(2, INK, 1); g.strokeEllipse(30, 35, 46, 44);
+      g.fillStyle(tip); g.fillRoundedRect(27, 5, 6, 7, 2);
+      g.lineStyle(2, INK, 1); g.lineBetween(18, 30, 24, 30); g.lineBetween(34, 30, 40, 30);
+      g.fillStyle(0xff9f8a, 0.85); g.fillCircle(14, 38, 5); g.fillCircle(44, 38, 5);
+      g.fillStyle(0x5a3b22); g.fillEllipse(21, 57, 10, 6); g.fillEllipse(39, 57, 10, 6);
     });
-    tanuki('p1', 0xa8754a, 0xf0dcb4, 0x3b2a22); tanukiPuff('p1f', 0xa8754a, 0xf0dcb4, 0x3b2a22);
-    tanuki('p2', 0x8a8d96, 0xe6e2dc, 0x2e2f38); tanukiPuff('p2f', 0x8a8d96, 0xe6e2dc, 0x2e2f38);
-    // sombrero kasa (capa aparte)
-    const kasa = (key, straw, band) => this.tex(key, 66, 28, g => {
-      g.fillStyle(straw); g.fillTriangle(0, 22, 33, 0, 66, 22);
-      g.lineStyle(1.5, 0x9c7a3c, 0.9); for (let i = 1; i < 6; i++) g.lineBetween(33, 2, i * 11, 21);
-      g.fillStyle(band); g.fillRect(16, 19, 34, 5);
-      g.fillStyle(0x9c7a3c); g.fillRoundedRect(0, 21, 66, 4, 2);
+    banana('p1', 0xffd84a, 0xf0b52a, 0x6b4a2a); bananaPuff('p1f', 0xffd84a, 0xf0b52a, 0x6b4a2a);
+    banana('p2', 0xb8e05a, 0x8cc63f, 0x4d6b2a); bananaPuff('p2f', 0xb8e05a, 0x8cc63f, 0x4d6b2a);
+    // gorro de chef (capa aparte; mismas claves que el sombrero anterior)
+    const chef = (key, band) => this.tex(key, 66, 28, g => {
+      g.fillStyle(0xffffff); g.lineStyle(2, INK, 1);
+      [[25, 11, 8], [41, 11, 8], [33, 8, 9.5]].forEach(([x, y, r]) => { g.fillCircle(x, y, r); g.strokeCircle(x, y, r); });
+      g.fillStyle(0xffffff); g.fillRect(22, 10, 22, 12); g.fillCircle(25, 11, 6.5); g.fillCircle(41, 11, 6.5); g.fillCircle(33, 8, 8);
+      g.fillStyle(band); g.fillRoundedRect(21, 18, 24, 8, 2); g.lineStyle(2, INK, 1); g.strokeRoundedRect(21, 18, 24, 8, 2);
+      g.lineStyle(2, INK, 1); g.lineBetween(22, 12, 22, 18); g.lineBetween(44, 12, 44, 18);
     });
-    kasa('kasa', 0xe0bd72, 0xc8423a); kasa('kasa2', 0xd2c7a8, 0x2f6fb0);
+    chef('hat_chef', 0xffffff); chef('hat_chef2', 0xffe08a);
+    this.tex('kasa', 4, 4, () => {}); this.tex('kasa2', 4, 4, () => {});
     this.tex('gun', 30, 14, g => { g.fillStyle(0xff8a3d); g.fillRoundedRect(0, 2, 22, 9, 3); g.fillStyle(0x39c2ff); g.fillRect(20, 4, 9, 5); g.fillStyle(0xffcf3a); g.fillRect(4, 9, 6, 5); });
     COLORS.forEach((c, i) => this.tex('b' + i, 24, 24, g => { g.fillStyle(c); g.fillCircle(12, 12, 11); g.fillStyle(0xffffff, 0.85); g.fillCircle(8, 8, 3.5); }));
     this.tex('dot', 10, 10, g => { g.fillStyle(0xffffff); g.fillCircle(5, 5, 5); });
     this.tex('ring', 40, 40, g => { g.lineStyle(4, 0xffffff); g.strokeCircle(20, 20, 17); });
     this.tex('coin', 42, 42, g => { g.fillStyle(0xe8962a); g.fillCircle(21, 21, 20); g.fillStyle(0xffcc3d); g.fillCircle(21, 20, 17); g.lineStyle(3, 0xe8962a); g.strokeCircle(21, 20, 10); g.fillStyle(0xfff3b0); g.fillEllipse(14, 13, 6, 9); });
     // ---- enemigos insecto (miran a la izquierda; se voltean al caminar) ----
-    const beetle = (key, step) => this.tex(key, 46, 38, g => {
-      g.lineStyle(3, INK, 1);
-      [[14, 26], [24, 28], [34, 26]].forEach(([x, y], i) => { const o = (i % 2 ? -1 : 1) * step; g.lineBetween(x, y, x - 3 + o, 36); });
-      g.fillStyle(0xe8414f); g.fillEllipse(27, 19, 36, 30);
-      g.lineStyle(2.5, INK, 1); g.strokeEllipse(27, 19, 36, 30); g.lineBetween(27, 5, 27, 33);
-      g.fillStyle(INK); g.fillCircle(19, 14, 3.5); g.fillCircle(35, 14, 3.5); g.fillCircle(20, 25, 3); g.fillCircle(34, 25, 3);
-      g.fillStyle(0xffffff, 0.55); g.fillEllipse(21, 9, 9, 4);
-      g.fillStyle(INK); g.fillCircle(9, 21, 9);
-      g.lineStyle(2, INK, 1); g.lineBetween(6, 14, 1, 6); g.lineBetween(10, 13, 8, 4);
-      g.fillStyle(0xffffff); g.fillCircle(6, 19, 3.6); g.fillCircle(12, 19, 3.6);
-      g.fillStyle(INK); g.fillCircle(5.4, 19.6, 1.8); g.fillCircle(11.4, 19.6, 1.8);
+    const mouse = (key, step) => this.tex(key, 46, 38, g => {
+      const fur = 0x9c96ad, furD = 0x7d7790, belly = 0xe6e1ee, pink = 0xff9fb2;
+      g.lineStyle(2.5, INK, 1); g.beginPath(); g.moveTo(40, 24); g.lineTo(44, 18); g.lineTo(43, 10); g.lineTo(40, 6); g.strokePath();
+      g.fillStyle(furD); [[16, 33], [33, 33]].forEach(([x, y], i) => g.fillEllipse(x + (i ? -step : step), y, 9, 6));
+      g.fillStyle(fur); g.fillEllipse(27, 23, 30, 22); g.lineStyle(2.5, INK, 1); g.strokeEllipse(27, 23, 30, 22);
+      g.fillStyle(belly); g.fillEllipse(23, 28, 16, 10);
+      g.fillStyle(fur); g.fillCircle(18, 9, 6.5); g.lineStyle(2, INK, 1); g.strokeCircle(18, 9, 6.5); g.fillStyle(pink); g.fillCircle(18, 9, 3.6);
+      g.fillStyle(fur); g.fillEllipse(12, 21, 22, 18); g.lineStyle(2.5, INK, 1); g.strokeEllipse(12, 21, 22, 18);
+      g.fillStyle(fur); g.fillCircle(8, 9, 7.5); g.lineStyle(2, INK, 1); g.strokeCircle(8, 9, 7.5); g.fillStyle(pink); g.fillCircle(8, 9.5, 4.4);
+      g.fillStyle(0xffffff); g.fillCircle(6, 19, 3.8); g.fillCircle(13, 19, 3.8);
+      g.fillStyle(INK); g.fillCircle(5.3, 19.6, 2); g.fillCircle(12.3, 19.6, 2);
+      g.fillStyle(pink); g.fillCircle(2, 25, 3); g.lineStyle(1.5, INK, 0.8); g.strokeCircle(2, 25, 3);
+      g.lineStyle(1.5, INK, 0.6); g.lineBetween(5, 27, 0, 30); g.lineBetween(7, 27, 3, 32);
     });
-    beetle('walker', 2); beetle('walker2', -2);
+    mouse('walker', 2); mouse('walker2', -2);
     const wasp = (key, up) => this.tex(key, 52, 36, g => {
       g.fillStyle(0xffffff, 0.75); g.lineStyle(2, INK, 0.7);
       if (up) { g.fillEllipse(22, 7, 14, 16); g.strokeEllipse(22, 7, 14, 16); g.fillEllipse(31, 8, 12, 14); g.strokeEllipse(31, 8, 12, 14); }
@@ -254,41 +271,50 @@ class Game extends Phaser.Scene {
     });
     wasp('flyer', true); wasp('flyer2', false);
     this.tex('boss', 120, 96, g => {
-      g.lineStyle(5, INK, 1);
-      [[24, 58, 6, 70], [22, 72, 4, 90], [30, 82, 16, 95], [96, 58, 114, 70], [98, 72, 116, 90], [90, 82, 104, 95]].forEach(([a, b, c, d]) => g.lineBetween(a, b, c, d));
-      g.fillStyle(0x6e3fb3); g.fillEllipse(60, 62, 92, 62);
-      g.lineStyle(3, INK, 1); g.strokeEllipse(60, 62, 92, 62); g.lineBetween(60, 34, 60, 92);
-      g.fillStyle(0xffffff, 0.35); g.fillEllipse(40, 48, 22, 10); g.fillEllipse(80, 48, 22, 10);
-      g.fillStyle(0x4a2785); g.fillEllipse(60, 36, 52, 30); g.lineStyle(3, INK, 1); g.strokeEllipse(60, 36, 52, 30);
-      g.fillStyle(0x4a2785); g.fillTriangle(50, 26, 70, 26, 62, 2); g.fillCircle(62, 6, 6);
-      g.lineStyle(3, INK, 1); g.lineBetween(50, 26, 60, 3); g.lineBetween(70, 26, 66, 6);
-      g.fillStyle(0xffffff); g.fillCircle(46, 38, 8); g.fillCircle(74, 38, 8);
-      g.fillStyle(INK); g.fillCircle(48, 40, 4); g.fillCircle(72, 40, 4);
-      g.lineStyle(3, INK, 1); g.lineBetween(38, 29, 52, 34); g.lineBetween(82, 29, 68, 34);
-      g.fillStyle(0xf2e6c9); g.fillTriangle(48, 48, 56, 48, 50, 58); g.fillTriangle(72, 48, 64, 48, 70, 58);
+      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2;
+      g.lineStyle(5, INK, 1); g.beginPath(); g.moveTo(104, 70); g.lineTo(116, 58); g.lineTo(114, 40); g.lineTo(106, 30); g.strokePath();
+      g.fillStyle(furD); g.fillEllipse(46, 90, 22, 11); g.fillEllipse(86, 90, 22, 11);
+      g.fillStyle(fur); g.fillEllipse(68, 62, 84, 60); g.lineStyle(3, INK, 1); g.strokeEllipse(68, 62, 84, 60);
+      g.fillStyle(belly); g.fillEllipse(62, 70, 46, 34);
+      g.fillStyle(fur); g.fillCircle(56, 16, 13); g.lineStyle(3, INK, 1); g.strokeCircle(56, 16, 13); g.fillStyle(pink); g.fillCircle(56, 16, 7);
+      g.fillStyle(fur); g.fillEllipse(40, 42, 50, 40); g.lineStyle(3, INK, 1); g.strokeEllipse(40, 42, 50, 40);
+      g.fillStyle(fur); g.fillCircle(30, 16, 14); g.lineStyle(3, INK, 1); g.strokeCircle(30, 16, 14); g.fillStyle(pink); g.fillCircle(30, 17, 8);
+      g.fillStyle(0xffffff); g.fillCircle(28, 40, 8); g.fillCircle(46, 40, 8);
+      g.fillStyle(INK); g.fillCircle(27, 42, 4); g.fillCircle(45, 42, 4);
+      g.lineStyle(3, INK, 1); g.lineBetween(18, 30, 32, 34); g.lineBetween(56, 30, 42, 34);
+      g.fillStyle(pink); g.fillCircle(17, 52, 6); g.lineStyle(2, INK, 1); g.strokeCircle(17, 52, 6);
+      g.fillStyle(0xffffff); g.fillRect(28, 56, 6, 7); g.fillRect(35, 56, 6, 7); g.lineStyle(1.5, INK, 1); g.strokeRect(28, 56, 6, 7); g.strokeRect(35, 56, 6, 7);
+      // tapa de olla como escudo
+      g.fillStyle(0x9aa6b2); g.fillEllipse(14, 74, 24, 44);
+      g.fillStyle(0xd5dde4); g.fillEllipse(16, 74, 20, 40); g.fillStyle(0xffffff, 0.8); g.fillEllipse(12, 64, 5, 12);
+      g.lineStyle(3, INK, 1); g.strokeEllipse(14, 74, 24, 44);
+      g.fillStyle(0x2d2b38); g.fillRoundedRect(4, 70, 6, 10, 2);
+      g.fillStyle(fur); g.fillCircle(26, 76, 6); g.lineStyle(2, INK, 1); g.strokeCircle(26, 76, 6);
     });
     this.tex('spike', 30, 22, g => { g.fillStyle(0xd23c3c); g.fillTriangle(0, 22, 7, 2, 15, 22); g.fillTriangle(15, 22, 22, 2, 30, 22); g.fillStyle(0xff8a8a); g.fillTriangle(5, 22, 7, 8, 9, 22); g.fillTriangle(20, 22, 22, 8, 24, 22); });
     this.tex('goal', 100, 100, g => {
       const pts = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 20 : 46, a = -Math.PI / 2 + i * Math.PI / 5; pts.push(new Phaser.Math.Vector2(50 + Math.cos(a) * r, 52 + Math.sin(a) * r)); }
       g.fillStyle(0xe8962a); g.fillPoints(pts, true); g.fillStyle(0xffcc3d); g.fillPoints(pts.map(p => new Phaser.Math.Vector2(50 + (p.x - 50) * 0.8, 50 + (p.y - 52) * 0.8)), true);
     });
-    // UFO chibi: platillo pequeño y redondo, cúpula grande
-    const ufo = (key, lights) => this.tex(key, 100, 50, g => {
-      g.fillStyle(0x9ef0ff, 0.55); g.fillEllipse(50, 40, 44, 14);
-      g.fillStyle(0x4d5566); g.fillEllipse(50, 31, 94, 30);
-      g.fillStyle(0xc9d2dc); g.fillEllipse(50, 25, 84, 20);
-      g.fillStyle(0xeef3f8); g.fillEllipse(42, 21, 48, 7);
-      lights.forEach((c, i) => { g.fillStyle(c); g.fillCircle(20 + i * 20, 34, 5); g.fillStyle(0xffffff, 0.8); g.fillCircle(18.6 + i * 20, 32.6, 1.7); });
-      g.lineStyle(2.5, INK, 0.9); g.strokeEllipse(50, 31, 94, 30);
+    // tostadora voladora con alitas (reemplaza al UFO; ufo/ufo2 son los dos aleteos). La banana va metida en la ranura.
+    const ufo = (key, up) => this.tex(key, 100, 50, g => {
+      // alas de plumas (tres plumas redondas) a los lados
+      [-1, 1].forEach(d => {
+        const x = 50 + d * 20, f = up ? [[22, 6, 5.5], [16, 13, 7.5], [8, 22, 9.5]] : [[22, 42, 5.5], [16, 36, 7.5], [8, 28, 9.5]];
+        f.forEach(([ox, y, r]) => { g.fillStyle(0xffffff); g.fillCircle(x + d * ox, y, r); g.lineStyle(2, INK, 1); g.strokeCircle(x + d * ox, y, r); });
+      });
+      // cuerpo con palanca y patitas
+      g.fillStyle(0x6e6a7d); g.fillRoundedRect(31, 45, 8, 5, 2); g.fillRoundedRect(61, 45, 8, 5, 2);
+      g.fillStyle(0xb9c4cc); g.fillRoundedRect(27, 10, 46, 37, 11);
+      g.fillStyle(0xe9eff3); g.fillRoundedRect(27, 10, 46, 33, 11);
+      g.fillStyle(0xff6b5e); g.fillRect(27, 30, 46, 6);
+      g.fillStyle(0xffffff, 0.85); g.fillRoundedRect(32, 14, 5, 12, 2);
+      g.lineStyle(2.5, INK, 1); g.strokeRoundedRect(27, 10, 46, 37, 11);
+      g.fillStyle(0x2d2b38); g.fillRoundedRect(70, 18, 7, 6, 2);
     });
-    ufo('ufo', [0xffcf3a, 0xff5c8a, 0x39c2ff, 0x7ee36b]);
-    ufo('ufo2', [0x7ee36b, 0xffcf3a, 0xff5c8a, 0x39c2ff]);
-    this.tex('dome', 62, 44, g => {
-      g.fillStyle(0xbfefff, 0.35); g.beginPath(); g.arc(31, 41, 28, Math.PI, 0, false); g.closePath(); g.fillPath();
-      g.lineStyle(2.5, INK, 0.7); g.beginPath(); g.arc(31, 41, 28, Math.PI, 0, false); g.strokePath();
-      g.fillStyle(0xffffff, 0.75); g.fillEllipse(19, 24, 7, 13);
-    });
-    this.tex('beam', 120, 200, g => { for (let i = 0; i < 20; i++) { const w = 40 + i * 4; g.fillStyle(0xfff3a0, 0.05 + 0.012 * i); g.fillRect(60 - w / 2, i * 10, w, 10); } });
+    ufo('ufo', true); ufo('ufo2', false);
+    this.tex('dome', 4, 4, () => {}); // el UFO tenía cúpula; la tostadora no
+    this.tex('beam', 120, 200, g => { for (let i = 0; i < 20; i++) { const w = 40 + i * 4; g.fillStyle(0xffe9c2, 0.05 + 0.012 * i); g.fillRect(60 - w / 2, i * 10, w, 10); } });
     this.tex('gem', 56, 56, g => {
       g.fillStyle(0x1e8fd6); g.fillPoints([{ x: 28, y: 2 }, { x: 54, y: 22 }, { x: 28, y: 54 }, { x: 2, y: 22 }].map(p => new Phaser.Math.Vector2(p.x, p.y)), true);
       g.fillStyle(0x7fd2ff); g.fillPoints([{ x: 28, y: 6 }, { x: 46, y: 22 }, { x: 28, y: 22 }, { x: 10, y: 22 }].map(p => new Phaser.Math.Vector2(p.x, p.y)), true);
@@ -310,22 +336,18 @@ class Game extends Phaser.Scene {
       g.fillStyle(0x7fd2ff); g.fillCircle(24, 30, 7);
     });
     this.tex('crate', 30, 30, g => { g.fillStyle(0xb5793e); g.fillRoundedRect(0, 0, 30, 30, 4); g.lineStyle(3, 0x7a4c22); g.strokeRoundedRect(2, 2, 26, 26, 3); g.lineBetween(4, 4, 26, 26); g.lineBetween(26, 4, 4, 26); });
-    this.tex('chest', 64, 56, g => {
-      g.fillStyle(0x8a5a2b); g.fillRoundedRect(4, 22, 56, 32, 6);
-      g.fillStyle(0xb5793e); g.fillRoundedRect(2, 8, 60, 20, { tl: 12, tr: 12, bl: 3, br: 3 });
-      g.fillStyle(0xffcc3d); g.fillRect(2, 24, 60, 5); g.fillRect(14, 8, 6, 46); g.fillRect(44, 8, 6, 46);
-      g.fillStyle(0xffe58a); g.fillRoundedRect(26, 20, 12, 14, 3); g.fillStyle(INK); g.fillRect(31, 25, 2, 6);
-      g.lineStyle(2, INK, 0.9); g.strokeRoundedRect(4, 22, 56, 32, 6); g.strokeRoundedRect(2, 8, 60, 20, { tl: 12, tr: 12, bl: 3, br: 3 });
+    const jar = (key, h, open) => this.tex(key, 64, h, g => {
+      const o = h - 56;
+      if (open) { g.fillStyle(0xff6b5e); g.fillRoundedRect(8, 0, 48, 12, 6); g.lineStyle(2, INK, 0.9); g.strokeRoundedRect(8, 0, 48, 12, 6); }
+      g.fillStyle(0xcfeaf3, 0.95); g.fillRoundedRect(6, 14 + o, 52, 40, 12);
+      g.fillStyle(0xd9a14f); g.fillCircle(20, 40 + o, 9); g.fillCircle(38, 42 + o, 10); g.fillCircle(29, 30 + o, 9); g.fillCircle(46, 32 + o, 8);
+      g.fillStyle(0x6b3f22); [[18, 38], [23, 43], [36, 40], [41, 45], [27, 28], [31, 33], [45, 30]].forEach(([x, y]) => g.fillCircle(x, y + o, 1.8));
+      g.fillStyle(0xffffff, 0.7); g.fillRoundedRect(11, 19 + o, 5, 22, 2);
+      g.lineStyle(2.5, INK, 0.9); g.strokeRoundedRect(6, 14 + o, 52, 40, 12);
+      g.fillStyle(0xe9eff3); g.fillRoundedRect(12, 8 + o, 40, 8, 3); g.lineStyle(2, INK, 0.9); g.strokeRoundedRect(12, 8 + o, 40, 8, 3);
+      if (!open) { g.fillStyle(0xff6b5e); g.fillRoundedRect(8, 2, 48, 10, 5); g.fillStyle(0xff9a8f); g.fillCircle(32, 2, 5); g.lineStyle(2, INK, 0.9); g.strokeRoundedRect(8, 2, 48, 10, 5); }
     });
-    this.tex('chestOpen', 64, 64, g => {
-      g.fillStyle(0xb5793e); g.fillRoundedRect(2, 0, 60, 18, { tl: 12, tr: 12, bl: 3, br: 3 });
-      g.fillStyle(0xffcc3d); g.fillRect(14, 0, 6, 18); g.fillRect(44, 0, 6, 18);
-      g.fillStyle(0x3b2a22); g.fillRect(6, 24, 52, 10);
-      g.fillStyle(0xffcc3d); g.fillCircle(18, 28, 7); g.fillCircle(32, 26, 8); g.fillCircle(46, 28, 7);
-      g.fillStyle(0x8a5a2b); g.fillRoundedRect(4, 30, 56, 32, 6);
-      g.fillStyle(0xffcc3d); g.fillRect(4, 32, 56, 5); g.fillRect(14, 30, 6, 32); g.fillRect(44, 30, 6, 32);
-      g.lineStyle(2, INK, 0.9); g.strokeRoundedRect(4, 30, 56, 32, 6); g.strokeRoundedRect(2, 0, 60, 18, { tl: 12, tr: 12, bl: 3, br: 3 });
-    });
+    jar('chest', 56, false); jar('chestOpen', 64, true);
     this.tex('hand', 60, 76, g => {
       g.fillStyle(0xffffff); g.lineStyle(3, INK, 1);
       g.fillRoundedRect(16, 2, 16, 44, 8); g.strokeRoundedRect(16, 2, 16, 44, 8);
@@ -398,13 +420,13 @@ class Game extends Phaser.Scene {
   platTex(kind, w, h) {
     const key = `pl_${kind}_${w}_${h}`;
     if (this.textures.exists(key)) return key;
-    const col = { oneway: PAL.oneway, cloud: [0xffffff, 0xd9efff], break: [0x9b6b4a, 0xc2906a], moving: [0x2f5f9e, 0x6a9ad6], gate: [0xc99a2e, 0xf0c75a] }[kind];
+    const col = { oneway: PAL.oneway, cloud: [0xffffff, 0xd9efff], break: [0xd9a14f, 0xf2c27a], moving: [0x2f5f9e, 0x6a9ad6], gate: [0xc99a2e, 0xf0c75a] }[kind];
     this.tex(key, w, h, g => {
       g.fillStyle(col[0]); g.fillRoundedRect(0, 0, w, h, Math.min(8, h / 2));
       g.fillStyle(col[1]); g.fillRect(4, 0, w - 8, 4);
       if (kind === 'cloud') { g.lineStyle(2, 0x9fcdf0); g.strokeRoundedRect(1, 1, w - 2, h - 2, 7); }
-      if (kind === 'oneway') { g.fillStyle(PAL.node); g.fillRect(0, h - 3, w, 3); for (let x = 28; x < w - 6; x += 30) { g.fillStyle(PAL.node); g.fillRect(x, 0, 3, h); g.fillStyle(PAL.nodeHi); g.fillRect(x + 3, 2, 2, h - 5); } }
-      if (kind === 'break') { g.lineStyle(2, 0x5e3c26); for (let x = 16; x < w - 8; x += 30) { g.lineBetween(x, 5, x + 7, h / 2); g.lineBetween(x + 7, h / 2, x + 2, h); } }
+      if (kind === 'oneway') { g.fillStyle(0x000000, 0.18); g.fillRect(4, h - 4, w - 8, 4); g.fillStyle(0x000000, 0.1); for (let x = 40; x < w - 10; x += 60) g.fillRect(x, 6, 2, h - 12); }
+      if (kind === 'break') { g.fillStyle(0x6b3f22); for (let x = 12; x < w - 6; x += 22) { g.fillCircle(x, 12 + (x % 3) * 3, 3); g.fillCircle(x + 9, 20 - (x % 2) * 6, 2.4); } g.lineStyle(2, 0xb07a34, 1); g.strokeRoundedRect(1, 1, w - 2, h - 2, Math.min(8, h / 2)); }
       if (kind === 'gate') { g.fillStyle(0x8a6418); for (let x = 9; x < w - 4; x += 15) g.fillRect(x, 4, 5, h - 8); }
     });
     return key;
@@ -580,12 +602,18 @@ class Game extends Phaser.Scene {
     const loose = (c, r) => !air(c, r) && !wall(c, r);
     // fibras del tallo y nudos entre salas
     const bg = this.add.graphics().setDepth(0);
-    bg.fillStyle(th.fiber, 0.5); for (let x = 24; x < W; x += 46) bg.fillRect(x, 0, 3, this.LH);
+    // puertas de gabinete: un par de puertas en una textura que se repite (barato de dibujar)
+    if (!this.textures.exists('cabTile')) this.tex('cabTile', 180, 120, g => {
+      g.fillStyle(th.surface); g.fillRect(0, 0, 180, 120);
+      g.lineStyle(3, th.node, 0.55); g.strokeRoundedRect(6, 6, 78, 108, 8); g.strokeRoundedRect(96, 6, 78, 108, 8);
+      g.fillStyle(th.knob); g.fillCircle(74, 60, 4); g.fillCircle(106, 60, 4);
+    });
+    this.add.tileSprite(0, 0, W, this.LH, 'cabTile').setOrigin(0, 0).setDepth(0);
     const sorted = this.areas.slice().sort((a, b) => a.y0 - b.y0);
     for (let i = 0; i + 1 < sorted.length; i++) {
       const y = (sorted[i].y1 + sorted[i + 1].y0) / 2;
-      bg.fillStyle(th.node); bg.fillRoundedRect(-10, y - 16, W + 20, 32, 16);
-      bg.fillStyle(th.nodeHi, 0.8); bg.fillRect(0, y - 14, W, 4);
+      bg.fillStyle(th.node); bg.fillRect(0, y - 4, W, 20);
+      bg.fillStyle(th.nodeHi); bg.fillRoundedRect(-6, y - 16, W + 12, 14, 5);
     }
     const CH = 32;
     for (let r0 = 0; r0 < R; r0 += CH) {
@@ -606,6 +634,8 @@ class Game extends Phaser.Scene {
         if (wall(c, r)) continue;
         const a = this.areas.find(a => r >= a.r0 && r < a.r1), k = a ? (r - a.r0) / Math.max(1, a.r1 - a.r0) : 0;
         g.fillStyle(lerpColor(th.hole, th.holeBot, k)); g.fillRect(c * T, Y(r), T, T);
+        // azulejos de 60 px
+        g.fillStyle(th.grout); if (r % 2 === 0) g.fillRect(c * T, Y(r), T, 2); if (c % 2 === 0) g.fillRect(c * T, Y(r), 2, T);
       }
       for (let r = r0; r < rN; r++) for (let c = 0; c < 18; c++) {
         if (wall(c, r)) continue;
@@ -625,9 +655,8 @@ class Game extends Phaser.Scene {
         const x = c * T, y = Y(r);
         if (!dn) { g.fillStyle(th.edge, 0.18); g.fillRoundedRect(x + 2, y + 6, T - 4, T, { tl: 0, tr: 0, bl: rad.bl, br: rad.br }); }
         g.fillStyle(th.surface); g.fillRoundedRect(x, y, T, T, rad);
-        if (!up) { g.fillStyle(th.nodeHi); g.fillRoundedRect(x + (lf ? 0 : 4), y + 3, T - (lf ? 0 : 4) - (rt ? 0 : 4), 5, { tl: rad.tl ? 3 : 0, tr: rad.tr ? 3 : 0, bl: 0, br: 0 }); }
+        if (!up) { g.fillStyle(th.nodeHi); g.fillRoundedRect(x, y, T, 9, { tl: rad.tl, tr: rad.tr, bl: 0, br: 0 }); }
         if (!dn) { g.fillStyle(th.node); g.fillRoundedRect(x, y + T - 5, T, 5, { tl: 0, tr: 0, bl: rad.bl, br: rad.br }); }
-        if (rt && (c % 3 === 2)) { g.fillStyle(th.node); g.fillRect(x + T - 2, y + 4, 3, T - 9); }
       }
       const rt = this.add.renderTexture(0, r0 * T, W, (rN - r0) * T).setOrigin(0, 0).setDepth(2);
       rt.draw(g, 0, 0); g.destroy();

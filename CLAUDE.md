@@ -2,7 +2,7 @@
 
 Juego de plataformas vertical en formato portrait para **Poki**, hecho en **Phaser 3.80.1** (código a mano, sin Construct). Lo diseña Anibal; Claude programa. Prototipo empezado en diciembre de 2026.
 
-Un tanuki guerrero con sombrero japonés (kasa) sube por **dentro de un bambú gigante**. Cada sala es un segmento hueco del tallo; la roca entre salas es el nudo del bambú. Un **UFO** te lleva de una sala a la siguiente. Al final del mundo hay un cofre.
+**Concepto actual (10 dic 2026):** una **banana** sube por una **cocina gigante** peleando contra **ratones**. Cada sala es una pared de azulejos; la pared sólida son los gabinetes; entre salas hay una encimera. Una **tostadora voladora** con alitas te lleva de una sala a la siguiente (vas metido en la ranura). Al final del mundo hay un **frasco de galletas** (antes: tanuki en un bambú, UFO y cofre; el código todavía usa esos nombres internos: `ufo`, `dome`, `chest`, `kasa`, `stars`).
 
 ---
 
@@ -70,8 +70,10 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
   - Sala 2: tecla de salto amarilla; tras el primer salto, se presiona rápido (salto múltiple).
 - **Controles móvil:** slider abajo a la izquierda (x 150, y 820) para izquierda/derecha; tocar en cualquier otra parte salta (mantener = mantener salto). La franja de arriba (y < 100) no cuenta.
 - **Multijugador** solo en desktop, mismo teclado (P2 con WASD).
-- **Arte:** hecho con código, colores planos estilo Poki, **paleta "dentro del bambú"** (estilo Longcat): pared verde con fibras, hueco crema con sombra interior y borde claro, repisas sueltas como trozos de bambú, nudos entre salas. Enemigos insecto: mariquita (camina), avispa (vuela), escarabajo rinoceronte morado (jefe). Este juego **no** lleva el "detalle raro" de sus otros juegos. Sombrero en capa aparte (habrá tienda de sombreros).
-- Todavía con arte provisional: tanuki, monedas, pinchos, cajas, rejas. Música: pendiente (vibe indie japonés).
+- **Arte:** hecho con código, colores planos estilo Poki. **Paleta "menta"** (elegida entre menta, azul y roja): gabinetes menta con puertas y pomos (textura `cabTile` repetida con un TileSprite — no dibujarla con Graphics por todo el nivel, bajaba los FPS y el disparo dejaba de funcionar en las pruebas), sala de azulejos menta claro de 60 px, encimera crema entre salas, repisas sueltas con tope de encimera.
+- **Personajes y objetos:** banana amarilla en media luna con patitas (jugador 2: banana verde); al inflarse se pone redonda y se le abre la cáscara arriba. **Sin gorro por defecto** para que se vea el tallo; el gorro de chef (`hat_chef`, `hat_chef2`) queda para la tienda. Ratón gris (caminante), rata gorda con tapa de olla como escudo (mini-jefe), plataformas que se rompen = galletas, atravesables = tablas de madera, cofre = frasco de galletas.
+- Pendientes del concepto: ratón colgado de un globo (volador) y **licuadora** como monstruo de la persecución final (no aparecen en el mundo 1). Nombre nuevo del juego: pendiente.
+- Este juego **no** lleva el "detalle raro" de sus otros juegos. Música: pendiente.
 
 ## Arquitectura de game.js (resumen)
 
@@ -102,8 +104,9 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 ## Pendiente / ideas abiertas
 
 - Decidir si el UFO sale en todas las salas o cada 3–4.
-- Arte final del tanuki, monedas, pinchos, cajas y rejas con la paleta elegida.
-- Música y sonidos con vibe japonés.
+- Arte de monedas, pinchos, cajas, rejas e interruptor con el tema cocina.
+- Ratón con globo, licuadora, nombre nuevo, miniatura nueva.
+- Música y sonidos.
 - Mundo 2+: plataformas móviles, pinchos, cajas, puertas de reto, persecución final.
 - Tienda de sombreros.
 - Regenerar el zip de Poki con los controles de slider cuando lo pida (el último zip enviado todavía tenía botones).
