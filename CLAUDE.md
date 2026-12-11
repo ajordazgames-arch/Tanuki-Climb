@@ -54,7 +54,7 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 
 ## Diseño (decisiones de Anibal — respetarlas)
 
-- **Movimiento:** salto fluido tipo Kirby, saltos en el aire **sin límite** (inflado/aleteo). El flote ayuda a navegar pero no es el gancho; al soltar el salto cae rápido. El terreno es lo que impide cruzar volando.
+- **Movimiento:** (11 dic) salto básico a la mitad de altura (`JUMP_V` 930→658) y velocidad al 70 % (`RUN` 330→231). Salto fluido tipo Kirby, saltos en el aire **sin límite** (inflado/aleteo). El flote ayuda a navegar pero no es el gancho; al soltar el salto cae rápido. El terreno es lo que impide cruzar volando.
 - **Ritmo:** moverse por plataformas, saltar, disparar, avanzar. Fantasía de poder, pequeñas victorias. Nada difícil.
 - **Disparo automático** solo cuando el tanuki está quieto en el suelo y cerca de enemigos; el enemigo debe verse ~0,9 s en pantalla antes de recibir disparos (`SEE_DELAY`). Bolitas grandes de colores que rebotan y se esparcen y se desvanecen. Cada disparo sacude un poco la cámara.
 - **Monedas** grandes (casi del tamaño del tanuki), muchas; las que salen de enemigos caen y rebotan.
@@ -71,7 +71,7 @@ Preparar: `npm install` (instala phaser 3.80.1 en node_modules, lo usan las prue
 - **Controles móvil:** slider abajo a la izquierda (x 150, y 820) para izquierda/derecha; tocar en cualquier otra parte salta (mantener = mantener salto). La franja de arriba (y < 100) no cuenta.
 - **Multijugador** solo en desktop, mismo teclado (P2 con WASD).
 - **Arte:** hecho con código, colores planos estilo Poki. **Paleta "menta"** (elegida entre menta, azul y roja): gabinetes menta con puertas y pomos (textura `cabTile` repetida con un TileSprite — no dibujarla con Graphics por todo el nivel, bajaba los FPS y el disparo dejaba de funcionar en las pruebas), sala de azulejos menta claro de 60 px, encimera crema entre salas, repisas sueltas con tope de encimera.
-- **Personajes y objetos:** banana amarilla en media luna con patitas (jugador 2: banana verde); al inflarse se pone redonda y se le abre la cáscara arriba. **Sin gorro por defecto** para que se vea el tallo; el gorro de chef (`hat_chef`, `hat_chef2`) queda para la tienda. Ratón gris (caminante), rata gorda con tapa de olla como escudo (mini-jefe), plataformas que se rompen = galletas, atravesables = tablas de madera, cofre = frasco de galletas.
+- **Personajes y objetos:** banana amarilla en media luna con patitas (jugador 2: banana verde); al inflarse se pone redonda y se le abre la cáscara arriba. **Sin gorro por defecto** para que se vea el tallo; el gorro de chef (`hat_chef`, `hat_chef2`) queda para la tienda. Ratón gris (caminante), rata gorda de frente metida en un bowl de cereal con cuchara (mini-jefe; el bowl explica que flote), plataformas que se rompen = galletas, atravesables = tablas de madera, cofre = frasco de galletas.
 - Pendientes del concepto: ratón colgado de un globo (volador) y **licuadora** como monstruo de la persecución final (no aparecen en el mundo 1). Nombre nuevo del juego: pendiente.
 - Este juego **no** lleva el "detalle raro" de sus otros juegos. Música: pendiente.
 

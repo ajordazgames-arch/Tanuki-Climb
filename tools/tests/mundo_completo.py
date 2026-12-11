@@ -13,7 +13,7 @@ async def main():
         await pg.goto("file://"+ROOT+"/build/test.html"); await pg.evaluate("()=>localStorage.clear()"); await pg.reload(); await pg.wait_for_timeout(1000)
         print("start", await pg.evaluate(ST)); await pg.screenshot(path="/tmp/w_r1.png")
         await pg.wait_for_timeout(4000); print("after shoot", await pg.evaluate(ST))
-        await pg.keyboard.down("ArrowRight"); await pg.wait_for_timeout(1900); await pg.keyboard.up("ArrowRight")
+        await pg.keyboard.down("ArrowRight"); await pg.wait_for_timeout(2700); await pg.keyboard.up("ArrowRight")
         await pg.wait_for_timeout(500); await pg.screenshot(path="/tmp/w_ride1.png")
         await pg.wait_for_timeout(1500); print("room2", await pg.evaluate(ST)); await pg.screenshot(path="/tmp/w_r2.png")
         for room in range(2, 10):

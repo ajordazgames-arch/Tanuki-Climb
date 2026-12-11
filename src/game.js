@@ -2,8 +2,8 @@
 const T = 30;
 const C = {
   W: 540, H: 960, GRAV: 2000,
-  RUN: 330, ACC_G: 3200, ACC_A: 2300, DEC_G: 4800, DEC_A: 1600,
-  JUMP_V: 930, JUMP_CUT: 0.45, APEX_BAND: 140, APEX_GRAV: 0.5, FALL_GRAV: 1.7, MAX_FALL: 1150,
+  RUN: 231, ACC_G: 3200, ACC_A: 2300, DEC_G: 4800, DEC_A: 1600,
+  JUMP_V: 658, JUMP_CUT: 0.45, APEX_BAND: 140, APEX_GRAV: 0.5, FALL_GRAV: 1.7, MAX_FALL: 1150,
   COYOTE: 110, BUFFER: 140,
   // inflado: impulsos sin límite; el terreno es lo que impide cruzar el nivel volando
   FLAP_TAP: 430, FLAP_HOLD: 330, PUFF_GRAV: 750, PUFF_TAP_MIN: 90, PUFF_HOLD_EVERY: 200,
@@ -270,26 +270,39 @@ class Game extends Phaser.Scene {
       g.lineStyle(2, INK, 1); g.lineBetween(9, 12, 5, 5); g.lineBetween(16, 12, 17, 4);
     });
     wasp('flyer', true); wasp('flyer2', false);
+    // mini-jefe: rata gorda de frente, metida en un bowl de cereal con leche, cuchara en mano
     this.tex('boss', 120, 96, g => {
-      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2;
-      g.lineStyle(5, INK, 1); g.beginPath(); g.moveTo(104, 70); g.lineTo(116, 58); g.lineTo(114, 40); g.lineTo(106, 30); g.strokePath();
-      g.fillStyle(furD); g.fillEllipse(46, 90, 22, 11); g.fillEllipse(86, 90, 22, 11);
-      g.fillStyle(fur); g.fillEllipse(68, 62, 84, 60); g.lineStyle(3, INK, 1); g.strokeEllipse(68, 62, 84, 60);
-      g.fillStyle(belly); g.fillEllipse(62, 70, 46, 34);
-      g.fillStyle(fur); g.fillCircle(56, 16, 13); g.lineStyle(3, INK, 1); g.strokeCircle(56, 16, 13); g.fillStyle(pink); g.fillCircle(56, 16, 7);
-      g.fillStyle(fur); g.fillEllipse(40, 42, 50, 40); g.lineStyle(3, INK, 1); g.strokeEllipse(40, 42, 50, 40);
-      g.fillStyle(fur); g.fillCircle(30, 16, 14); g.lineStyle(3, INK, 1); g.strokeCircle(30, 16, 14); g.fillStyle(pink); g.fillCircle(30, 17, 8);
-      g.fillStyle(0xffffff); g.fillCircle(28, 40, 8); g.fillCircle(46, 40, 8);
-      g.fillStyle(INK); g.fillCircle(27, 42, 4); g.fillCircle(45, 42, 4);
-      g.lineStyle(3, INK, 1); g.lineBetween(18, 30, 32, 34); g.lineBetween(56, 30, 42, 34);
-      g.fillStyle(pink); g.fillCircle(17, 52, 6); g.lineStyle(2, INK, 1); g.strokeCircle(17, 52, 6);
-      g.fillStyle(0xffffff); g.fillRect(28, 56, 6, 7); g.fillRect(35, 56, 6, 7); g.lineStyle(1.5, INK, 1); g.strokeRect(28, 56, 6, 7); g.strokeRect(35, 56, 6, 7);
-      // tapa de olla como escudo
-      g.fillStyle(0x9aa6b2); g.fillEllipse(14, 74, 24, 44);
-      g.fillStyle(0xd5dde4); g.fillEllipse(16, 74, 20, 40); g.fillStyle(0xffffff, 0.8); g.fillEllipse(12, 64, 5, 12);
-      g.lineStyle(3, INK, 1); g.strokeEllipse(14, 74, 24, 44);
-      g.fillStyle(0x2d2b38); g.fillRoundedRect(4, 70, 6, 10, 2);
-      g.fillStyle(fur); g.fillCircle(26, 76, 6); g.lineStyle(2, INK, 1); g.strokeCircle(26, 76, 6);
+      const fur = 0x8f88a3, furD = 0x6f6885, belly = 0xe6e1ee, pink = 0xff9fb2, bowl = 0xff6b5e, bowlD = 0xd9483d, milk = 0xfdfaf2;
+      const arc = (cx, cy, rx, ry, a0, a1, n) => { const v = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; v.push(new Phaser.Math.Vector2(cx + rx * Math.cos(a), cy + ry * Math.sin(a))); } return v; };
+      // borde trasero del bowl
+      g.fillStyle(bowlD); g.fillEllipse(60, 60, 112, 24);
+      // cuerpo y cabeza de frente
+      g.fillStyle(fur); g.fillEllipse(60, 58, 70, 40); g.lineStyle(3, INK, 1); g.strokeEllipse(60, 58, 70, 40);
+      g.fillStyle(belly); g.fillEllipse(60, 62, 40, 24);
+      [[-1, 31], [1, 89]].forEach(([d, x]) => { g.fillStyle(fur); g.fillCircle(x, 14, 14); g.lineStyle(3, INK, 1); g.strokeCircle(x, 14, 14); g.fillStyle(pink); g.fillCircle(x, 15, 8); });
+      g.fillStyle(fur); g.fillEllipse(60, 31, 56, 46); g.lineStyle(3, INK, 1); g.strokeEllipse(60, 31, 56, 46);
+      g.fillStyle(belly); g.fillEllipse(60, 40, 30, 20);
+      g.fillStyle(0xffffff); g.fillCircle(49, 28, 8); g.fillCircle(71, 28, 8);
+      g.fillStyle(INK); g.fillCircle(50, 30, 4.2); g.fillCircle(70, 30, 4.2);
+      g.fillStyle(0xffffff); g.fillCircle(48.5, 28.5, 1.5); g.fillCircle(68.5, 28.5, 1.5);
+      g.lineStyle(3.5, INK, 1); g.lineBetween(39, 17, 54, 22); g.lineBetween(81, 17, 66, 22);
+      g.fillStyle(pink); g.fillEllipse(60, 38, 11, 8); g.lineStyle(2, INK, 1); g.strokeEllipse(60, 38, 11, 8);
+      g.fillStyle(0xffffff); g.fillRect(55, 44, 5, 7); g.fillRect(60, 44, 5, 7); g.lineStyle(1.5, INK, 1); g.strokeRect(55, 44, 5, 7); g.strokeRect(60, 44, 5, 7);
+      g.lineStyle(1.5, INK, 0.7); g.lineBetween(46, 40, 30, 37); g.lineBetween(46, 43, 31, 45); g.lineBetween(74, 40, 90, 37); g.lineBetween(74, 43, 89, 45);
+      // leche con cereal (le tapa la barriga)
+      g.fillStyle(milk); g.fillEllipse(60, 60, 104, 20);
+      [[22, 58, 0xffb43d], [37, 55, 0xff8fb0], [50, 57, 0x9fd8ff], [70, 57, 0xffb43d], [83, 55, 0xb7e36b], [98, 58, 0xff8fb0]].forEach(([x, y, c]) => { g.lineStyle(4, c, 1); g.strokeCircle(x, y, 4.5); });
+      // frente del bowl
+      const front = arc(60, 60, 54, 10, Math.PI, 0, 16).reverse().concat(arc(60, 60, 54, 34, 0, Math.PI, 20));
+      g.fillStyle(bowl); g.fillPoints(front, true);
+      g.fillStyle(0xffffff, 0.9); g.fillPoints(arc(60, 74, 48, 6, 0, Math.PI, 14).concat(arc(60, 79, 46, 5, Math.PI, 0, 14)), true);
+      g.fillStyle(0xffffff, 0.4); g.fillEllipse(30, 80, 8, 12);
+      g.fillStyle(bowlD); g.fillRoundedRect(40, 90, 40, 6, 3);
+      g.lineStyle(3, INK, 1); g.strokePoints(front, true); g.strokeEllipse(60, 60, 108, 21);
+      // patas en el borde y cuchara
+      g.lineStyle(4, 0xb9c4cc, 1); g.lineBetween(96, 58, 106, 24);
+      g.fillStyle(0xd5dde4); g.fillEllipse(107, 19, 12, 16); g.lineStyle(2, INK, 1); g.strokeEllipse(107, 19, 12, 16);
+      [[24, 60], [96, 58]].forEach(([x, y]) => { g.fillStyle(fur); g.fillEllipse(x, y, 16, 11); g.lineStyle(2.5, INK, 1); g.strokeEllipse(x, y, 16, 11); });
     });
     this.tex('spike', 30, 22, g => { g.fillStyle(0xd23c3c); g.fillTriangle(0, 22, 7, 2, 15, 22); g.fillTriangle(15, 22, 22, 2, 30, 22); g.fillStyle(0xff8a8a); g.fillTriangle(5, 22, 7, 8, 9, 22); g.fillTriangle(20, 22, 22, 8, 24, 22); });
     this.tex('goal', 100, 100, g => {
