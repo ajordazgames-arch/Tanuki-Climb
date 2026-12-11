@@ -17,7 +17,7 @@ const WORLD1 = [
     '................',
     '................',
     '..............+.',
-    '..P.......w.o.o.',
+    '..P.......w.....',
     '################',
   ]},
   // 2. Salto: uno simple y uno doble hasta la estrella (versión editada por Anibal)
